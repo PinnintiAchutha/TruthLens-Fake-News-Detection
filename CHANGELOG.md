@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.0] - 2026-12-17
+### Added (Phases 20–25)
+- Rule versioning & rollback (`RuleVersion`), cycle-safe `RuleDependency`, `RuleExecutionLog`, deterministic sandbox self-testing, and `/admin/rules` Web UI.
+- `ArticleVersion` tracking & diffing, BFS `DuplicateCluster` grouping, deep number/negation headline consistency analysis, and chronological publication timeline analysis.
+- `Team` & `TeamMember` management, `UserAnalyticsService`, admin activity monitoring, and `/admin/organizations` Web UI.
+- `CustomReportBuilder` (CSV/PDF/JSON + Trend & Source Reliability PDFs) and `ScheduledReportService`.
+- `DatabaseOptimizerService`, `BackupAutomationService` isolated recovery drills, `PlatformMonitorService`, bind-scoped `registry_cache`, and Phase 25 regression/security/performance tests.
+
 ## [0.2.0] - 2026-12-17
 ### Added (Phases 14–19)
 - Language-independent Unicode normalizer (`truthlens/verification/normalizer.py`) and dependency-aware `VerificationPipeline` (`truthlens/verification/pipeline.py`).
