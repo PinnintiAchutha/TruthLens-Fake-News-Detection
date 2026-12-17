@@ -65,6 +65,11 @@
 
         {% if current_user.has_permission('manage:system') or current_user.has_permission('manage:users') or current_user.has_permission('view:audit') %}
         <div class="tl-section-label">Administration</div>
+        {% if current_user.has_permission('moderate:news') %}
+        <a class="nav-link {% if request.endpoint == 'web.admin_triage_page' %}active{% endif %}" href="{{ url_for('web.admin_triage_page') }}">
+          <i class="bi bi-list-check"></i> Moderation Triage
+        </a>
+        {% endif %}
         {% if current_user.has_permission('manage:system') %}
         <a class="nav-link {% if request.endpoint == 'web.admin_dashboard' %}active{% endif %}" href="{{ url_for('web.admin_dashboard') }}">
           <i class="bi bi-sliders"></i> Admin Dashboard

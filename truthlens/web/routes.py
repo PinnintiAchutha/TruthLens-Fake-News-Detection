@@ -18,12 +18,15 @@ from flask import (
 )
 from flask_login import current_user, login_required, login_user, logout_user
 
+from truthlens.admin.diagnostics import RuntimeDiagnosticsService
 from truthlens.admin.service import AdminService
+from truthlens.admin.sla_monitor import SLAComplianceMonitor
+from truthlens.analytics.domain_leaderboard import DomainLeaderboardService
 from truthlens.analytics.service import AnalyticsService
 from truthlens.analytics.trends import AdvancedAnalyticsService
 from truthlens.auth.service import AuthService
 from truthlens.database.extensions import db
-from truthlens.database.models import DuplicateRecord, VerificationHistory
+from truthlens.database.models import DuplicateRecord, NewsArticle, VerificationHistory
 from truthlens.monitoring.audit import AuditService
 from truthlens.monitoring.error_tracker import ErrorTrackerService, PerformanceMonitorService
 from truthlens.monitoring.exceptions import TruthLensError
@@ -37,6 +40,7 @@ from truthlens.security.rbac import permission_required
 from truthlens.sources.service import SourceRegistryService
 from truthlens.users.governance import OrganizationGovernanceService
 from truthlens.users.organizations import OrganizationService, PermissionMatrixService
+from truthlens.users.review_queue import ModerationCandidate, ModerationQueuePrioritizer
 from truthlens.users.service import UserService
 from truthlens.users.teams import TeamService, UserAnalyticsService
 from truthlens.verification.engine import VerificationService
@@ -1142,3 +1146,51 @@ def deactivate_factcheck_web(reference_id: int):
     FactCheckRegistryService(db.session).deactivate_factcheck(reference_id, actor=current_user)
     flash("Fact-check reference deactivated.", "info")
     return redirect(url_for("web.factchecks_page"))
+
+
+# 18. Moderation Triage Queue & Runtime Diagnostics UI
+@web_bp.get("/admin/triage")
+@permission_required("moderate:news")
+def admin_triage_page():
+    articles = (
+        db.session.query(NewsArticle)
+        .filter(NewsArticle.moderation_status.in_(["pending", "flagged"]))
+        .order_by(NewsArticle.id.desc())
+        .limit(100)
+        .all()
+    )
+    src_svc = SourceRegistryService(db.session)
+    candidates: list[ModerationCandidate] = []
+    latencies: list[float] = []
+    for art in articles:
+        latest = art.verification_results[-1] if art.verification_results else None
+        score = float(latest.suspicion_score) if latest else 25.0
+        if latest:
+            latencies.append(float(latest.execution_ms))
+        open_fb = sum(1 for fb in art.feedback_items if fb.status == "open")
+        is_blocked = bool(
+            art.source_domain and src_svc.find_blocked_match(art.source_domain) is not None
+        )
+        candidates.append(
+            ModerationCandidate(
+                article_id=art.id,
+                title=art.title,
+                suspicion_score=score,
+                moderation_status=art.moderation_status,
+                open_feedback_count=open_fb,
+                created_at=art.created_at,
+                is_blocked_domain=is_blocked,
+            )
+        )
+
+    queue = ModerationQueuePrioritizer().rank(candidates)
+    sla = SLAComplianceMonitor().evaluate(latencies)
+    diagnostics = RuntimeDiagnosticsService(db.session, app=current_app).run()
+    leaderboard = DomainLeaderboardService(db.session).get_leaderboard(limit=10)
+    return render_template(
+        "admin/triage.html",
+        queue=queue,
+        sla=sla,
+        diagnostics=diagnostics,
+        leaderboard=leaderboard,
+    )
