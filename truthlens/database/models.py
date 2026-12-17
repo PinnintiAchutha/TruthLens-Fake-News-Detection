@@ -521,3 +521,56 @@ class DomainReputationEvent(TimestampMixin, Base):
     actor_id: Mapped[int | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
+
+
+class Organization(TimestampMixin, Base):
+    """Enterprise tenant organization grouping users and workspace policies."""
+
+    __tablename__ = "organizations"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(140), unique=True, nullable=False, index=True)
+    slug: Mapped[str] = mapped_column(String(140), unique=True, nullable=False, index=True)
+    plan_tier: Mapped[str] = mapped_column(String(40), default="enterprise", nullable=False)
+    max_members: Mapped[int] = mapped_column(Integer, default=50, nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    notes: Mapped[str] = mapped_column(Text, default="", nullable=False)
+
+    members: Mapped[list[OrganizationMember]] = relationship(
+        back_populates="organization", cascade="all, delete-orphan"
+    )
+
+
+class OrganizationMember(TimestampMixin, Base):
+    """Membership binding users to organizations with organization-scoped roles."""
+
+    __tablename__ = "organization_members"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    organization_id: Mapped[int] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    org_role: Mapped[str] = mapped_column(String(32), default="member", nullable=False)
+
+    organization: Mapped[Organization] = relationship(back_populates="members")
+
+    __table_args__ = (
+        UniqueConstraint("organization_id", "user_id", name="uq_org_member"),
+    )
+
+
+class SystemPolicy(TimestampMixin, Base):
+    """Configurable enterprise governance & security policies."""
+
+    __tablename__ = "system_policies"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    policy_code: Mapped[str] = mapped_column(String(80), unique=True, nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(160), nullable=False)
+    description: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    enforcement_mode: Mapped[str] = mapped_column(String(24), default="enforce", nullable=False)
+    config_json: Mapped[str] = mapped_column(Text, default="{}", nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)

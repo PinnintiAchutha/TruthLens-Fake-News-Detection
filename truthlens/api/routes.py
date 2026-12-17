@@ -8,6 +8,7 @@ from typing import Any
 from flask import Blueprint, current_app, jsonify, request
 from flask_login import current_user, login_required, login_user, logout_user
 
+from truthlens.admin.policies import PolicyService, UserActivityReportService
 from truthlens.analytics.service import AnalyticsService
 from truthlens.auth.service import AuthService
 from truthlens.database.extensions import db
@@ -19,6 +20,7 @@ from truthlens.notifications.service import NotificationService
 from truthlens.security.rbac import permission_required
 from truthlens.sources.intelligence import SourceIntelligenceService
 from truthlens.sources.service import SourceRegistryService
+from truthlens.users.organizations import OrganizationService, PermissionMatrixService
 from truthlens.verification.engine import VerificationService
 
 api_bp = Blueprint("api", __name__, url_prefix="/api/v1")
@@ -331,3 +333,67 @@ def api_notifications_read_all():
 @permission_required("view:audit")
 def api_performance_summary():
     return jsonify(PerformanceMonitorService().get_summary())
+
+
+@api_bp.route("/admin/organizations", methods=["GET", "POST"])
+@permission_required("manage:users")
+def api_organizations():
+    svc = OrganizationService()
+    if request.method == "POST":
+        payload = _json_body()
+        org = svc.create_organization(
+            name=str(payload.get("name", "")),
+            plan_tier=str(payload.get("plan_tier", "enterprise")),
+            max_members=int(payload.get("max_members", 50)),
+            notes=str(payload.get("notes", "")),
+            actor=current_user,
+        )
+        return jsonify({"id": org.id, "name": org.name, "slug": org.slug}), 201
+    pager = svc.list_organizations(page=request.args.get("page", default=1, type=int))
+    return jsonify(
+        {
+            "total": pager.total,
+            "items": [
+                {"id": o.id, "name": o.name, "slug": o.slug, "plan_tier": o.plan_tier}
+                for o in pager.items
+            ],
+        }
+    )
+
+
+@api_bp.get("/admin/policies")
+@permission_required("manage:system")
+def api_policies():
+    svc = PolicyService()
+    svc.ensure_defaults()
+    return jsonify(
+        {
+            "items": [
+                {
+                    "policy_code": p.policy_code,
+                    "name": p.name,
+                    "enforcement_mode": p.enforcement_mode,
+                    "is_active": p.is_active,
+                }
+                for p in svc.list_policies()
+            ]
+        }
+    )
+
+
+@api_bp.get("/admin/rbac/matrix")
+@permission_required("manage:users")
+def api_rbac_matrix():
+    return jsonify(PermissionMatrixService().get_matrix())
+
+
+@api_bp.get("/admin/activity-report")
+@permission_required("view:audit")
+def api_user_activity_report():
+    svc = UserActivityReportService(db.session)
+    return jsonify(
+        {
+            "users": svc.get_user_activity_report(),
+            "audit_summary": svc.get_audit_dashboard_summary(),
+        }
+    )
