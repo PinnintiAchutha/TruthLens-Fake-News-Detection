@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Batch News Ingestion – TruthLens{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div>
+    <h3 class="fw-bold mb-0">Batch CSV &amp; JSON News Ingestion</h3>
+    <p class="text-muted small mb-0">Upload or paste structured article batches (up to 200 rows) for deterministic rule-based evaluation.</p>
+  </div>
+  <a href="{{ url_for('web.news_history') }}" class="btn btn-outline-secondary btn-sm">View History</a>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-5">
+    <div class="tl-card p-4">
+      <h5 class="fw-semibold mb-3">Submit Batch Payload</h5>
+      <form method="post" enctype="multipart/form-data">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="mb-3">
+          <label class="form-label fw-semibold" for="batch_format">Format</label>
+          <select class="form-select" id="batch_format" name="format">
+            <option value="csv" {% if selected_format == 'csv' %}selected{% endif %}>CSV (title, content, source_url, author)</option>
+            <option value="json" {% if selected_format == 'json' %}selected{% endif %}>JSON (list or {"articles": [...]})</option>
+          </select>
+        </div>
+        <div class="mb-3">
+          <label class="form-label" for="batch_file">Upload File (.csv or .json)</label>
+          <input class="form-control" id="batch_file" name="batch_file" type="file" accept=".csv,.json,text/csv,application/json">
+        </div>
+        <div class="mb-3">
+          <label class="form-label" for="payload_text">Or Paste CSV / JSON Text</label>
+          <textarea class="form-control font-monospace small" id="payload_text" name="payload_text" rows="8" placeholder="title,content,source_url&#10;Regional Power Grid Update,Engineers confirmed feeder capacity improvements across northern districts.,https://www.reuters.com/world/grid">{{ payload_text or '' }}</textarea>
+        </div>
+        <div class="form-check mb-3">
+          <input class="form-check-input" type="checkbox" id="verify_immediately" name="verify_immediately" value="1" checked>
+          <label class="form-check-label small" for="verify_immediately">Run deterministic rule verification immediately</label>
+        </div>
+        <button type="submit" class="btn btn-primary w-100">
+          <i class="bi bi-cloud-upload me-1"></i>Ingest &amp; Verify Batch
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    <div class="tl-card p-4">
+      <h5 class="fw-semibold mb-3">Batch Execution Summary</h5>
+      {% if batch_result %}
+      <div class="row g-2 mb-3">
+        <div class="col-4"><div class="p-2 bg-light rounded text-center"><div class="small text-muted">Total</div><div class="fs-5 fw-bold">{{ batch_result.total_rows }}</div></div></div>
+        <div class="col-4"><div class="p-2 bg-success-subtle rounded text-center"><div class="small text-success">Succeeded</div><div class="fs-5 fw-bold text-success">{{ batch_result.succeeded }}</div></div></div>
+        <div class="col-4"><div class="p-2 bg-danger-subtle rounded text-center"><div class="small text-danger">Failed</div><div class="fs-5 fw-bold text-danger">{{ batch_result.failed }}</div></div></div>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle">
+          <thead><tr><th>#</th><th>Title</th><th>Status</th><th>Score / Error</th></tr></thead>
+          <tbody>
+            {% for row in batch_result.results %}
+            <tr>
+              <td>{{ row.row_index }}</td>
+              <td>
+                {% if row.article_id %}
+                <a href="{{ url_for('web.verification_result', article_id=row.article_id) }}">{{ row.title }}</a>
+                {% else %}
+                {{ row.title or '—' }}
+                {% endif %}
+              </td>
+              <td><span class="badge bg-{{ 'success' if row.status == 'created' else 'danger' }}">{{ row.status }}</span></td>
+              <td class="small">{% if row.error %}{{ row.error }}{% elif row.assessment %}{{ row.suspicion_score }} ({{ row.assessment }}){% else %}Queued{% endif %}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <p class="text-muted small mb-0">Upload a CSV/JSON file or paste structured rows on the left to ingest and verify articles in bulk.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
