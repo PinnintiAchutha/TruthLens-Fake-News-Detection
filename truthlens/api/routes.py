@@ -39,6 +39,7 @@ from truthlens.users.governance import AdminAuditReportService, OrganizationGove
 from truthlens.users.organizations import OrganizationService, PermissionMatrixService
 from truthlens.users.teams import TeamService, UserAnalyticsService
 from truthlens.verification.engine import VerificationService
+from truthlens.verification.factcheck import FactCheckRegistryService
 from truthlens.verification.policies import VerificationAnalyticsService, VerificationPolicyService
 from truthlens.verification.rule_management import RuleManagementService
 
@@ -910,3 +911,63 @@ def api_batch_ingest_news():
     raise ValidationError(
         "Provide a multipart CSV/JSON file, JSON articles array, or {'format', 'raw_text'}."
     )
+
+
+@api_bp.route("/factchecks", methods=["GET", "POST"])
+@permission_required("view:history")
+def api_factchecks():
+    svc = FactCheckRegistryService(db.session)
+    if request.method == "POST":
+        if not current_user.has_permission("manage:sources"):
+            from truthlens.monitoring.exceptions import AuthorizationError
+
+            raise AuthorizationError("Requires manage:sources permission to register fact-checks.")
+        payload = _json_body()
+        entry = svc.register_factcheck(
+            claim_text=str(payload.get("claim_text", "")),
+            raw_rating=str(payload.get("raw_rating", "")),
+            publisher_name=str(payload.get("publisher_name", "")),
+            reference_url=str(payload.get("reference_url", "")),
+            language=str(payload.get("language", "en")),
+            actor=current_user,
+        )
+        return jsonify(
+            {
+                "id": entry.id,
+                "normalized_verdict": entry.normalized_verdict,
+                "claim_fingerprint": entry.claim_fingerprint,
+            }
+        ), 201
+
+    pager = svc.list_factchecks(
+        verdict=request.args.get("verdict"),
+        publisher_domain=request.args.get("publisher_domain"),
+        page=request.args.get("page", default=1, type=int),
+    )
+    return jsonify(
+        {
+            "total": pager.total,
+            "items": [
+                {
+                    "id": item.id,
+                    "claim_text": item.claim_text,
+                    "normalized_verdict": item.normalized_verdict,
+                    "publisher_name": item.publisher_name,
+                    "reference_url": item.reference_url,
+                }
+                for item in pager.items
+            ],
+        }
+    )
+
+
+@api_bp.post("/factchecks/match")
+@permission_required("verify:news")
+def api_match_factchecks():
+    payload = _json_body()
+    matches = FactCheckRegistryService(db.session).match_article_claims(
+        title=str(payload.get("title", "")),
+        content=str(payload.get("content", "")),
+        min_similarity=float(payload.get("min_similarity", 0.25)),
+    )
+    return jsonify({"count": len(matches), "matches": [m.to_dict() for m in matches]})
