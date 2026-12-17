@@ -10,6 +10,7 @@ from flask_login import current_user, login_required, login_user, logout_user
 
 from truthlens.admin.policies import PolicyService, UserActivityReportService
 from truthlens.analytics.service import AnalyticsService
+from truthlens.analytics.trends import AdvancedAnalyticsService
 from truthlens.auth.service import AuthService
 from truthlens.database.extensions import db
 from truthlens.monitoring.error_tracker import PerformanceMonitorService
@@ -215,6 +216,14 @@ def api_get_article(article_id: int):
 def api_analytics_summary():
     """Return Chart.js-ready analytics summary."""
     return jsonify(AnalyticsService(db.session).get_dashboard_summary())
+
+
+@api_bp.get("/analytics/advanced")
+@permission_required("view:analytics")
+def api_analytics_advanced():
+    """Return windowed trends, keyword analytics, and source reliability analytics."""
+    days = request.args.get("days", default=30, type=int)
+    return jsonify(AdvancedAnalyticsService(db.session).get_full_analytics_pack(days=days))
 
 
 @api_bp.get("/sources/trusted")
