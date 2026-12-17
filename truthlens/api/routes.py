@@ -25,6 +25,7 @@ from truthlens.sources.intelligence import SourceIntelligenceService
 from truthlens.sources.service import SourceRegistryService
 from truthlens.users.organizations import OrganizationService, PermissionMatrixService
 from truthlens.verification.engine import VerificationService
+from truthlens.verification.rule_management import RuleManagementService
 
 api_bp = Blueprint("api", __name__, url_prefix="/api/v1")
 
@@ -421,6 +422,26 @@ def api_monitoring_system():
             "jobs": job_runner.get_stats(),
         }
     )
+
+
+@api_bp.get("/admin/rules/suite")
+@permission_required("manage:system")
+def api_run_rule_suite():
+    return jsonify({"results": RuleManagementService().run_builtin_rule_suite()})
+
+
+@api_bp.post("/admin/rules/sandbox")
+@permission_required("manage:system")
+def api_rule_sandbox():
+    payload = _json_body()
+    ev = RuleManagementService().run_rule_sandbox(
+        rule_code=str(payload.get("rule_code", "")),
+        title=str(payload.get("title", "")),
+        content=str(payload.get("content", "")),
+        source_url=payload.get("source_url"),
+        author=payload.get("author"),
+    )
+    return jsonify(ev.to_dict())
 
 
 @api_bp.get("/jobs")

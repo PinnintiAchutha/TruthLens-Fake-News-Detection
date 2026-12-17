@@ -35,6 +35,7 @@ from truthlens.security.rbac import permission_required
 from truthlens.sources.service import SourceRegistryService
 from truthlens.users.service import UserService
 from truthlens.verification.engine import VerificationService
+from truthlens.verification.rule_management import RuleManagementService
 from truthlens.web.forms import (
     BlockedDomainForm,
     CategoryForm,
@@ -695,6 +696,81 @@ def settings_page():
         "admin/settings.html",
         settings=admin_svc.list_settings(),
         rules=verifier.list_rules(),
+    )
+
+
+@web_bp.get("/admin/rules")
+@permission_required("manage:system")
+def admin_rules_dashboard():
+    mgr = RuleManagementService(db.session)
+    rules = VerificationService(db.session).list_rules()
+    versions_by_rule = {r.id: mgr.list_versions(r.id) for r in rules}
+    return render_template(
+        "admin/rules.html",
+        rules=rules,
+        versions_by_rule=versions_by_rule,
+        dependencies=mgr.list_dependencies(),
+        exec_logs=mgr.list_execution_history(per_page=25).items,
+        suite_results=None,
+    )
+
+
+@web_bp.post("/admin/rules/<int:rule_id>/update")
+@permission_required("manage:system")
+def admin_rule_update(rule_id: int):
+    try:
+        _, ver = RuleManagementService(db.session).update_rule_versioned(
+            rule_id=rule_id,
+            weight=float(request.form.get("weight", 10.0)),
+            max_impact=float(request.form.get("max_impact", 25.0)),
+            threshold_value=float(request.form.get("threshold_value", 0.0)),
+            is_enabled=request.form.get("is_enabled") == "on",
+            change_note=request.form.get("change_note", ""),
+            actor=current_user,
+        )
+        flash(f"Rule updated and saved as v{ver.version_number}.", "success")
+    except TruthLensError as exc:
+        flash(exc.message, "danger")
+    return redirect(url_for("web.admin_rules_dashboard"))
+
+
+@web_bp.post("/admin/rules/dependencies/add")
+@permission_required("manage:system")
+def admin_rule_add_dependency():
+    try:
+        RuleManagementService(db.session).add_dependency(
+            rule_code=request.form.get("rule_code", ""),
+            depends_on_code=request.form.get("depends_on_code", ""),
+            condition_mode=request.form.get("condition_mode", "always"),
+            actor=current_user,
+        )
+        flash("Rule dependency added.", "success")
+    except TruthLensError as exc:
+        flash(exc.message, "danger")
+    return redirect(url_for("web.admin_rules_dashboard"))
+
+
+@web_bp.post("/admin/rules/dependencies/<int:dep_id>/delete")
+@permission_required("manage:system")
+def admin_rule_delete_dependency(dep_id: int):
+    RuleManagementService(db.session).delete_dependency(dep_id, actor=current_user)
+    flash("Rule dependency removed.", "info")
+    return redirect(url_for("web.admin_rules_dashboard"))
+
+
+@web_bp.post("/admin/rules/self-test")
+@permission_required("manage:system")
+def run_rule_self_tests():
+    mgr = RuleManagementService(db.session)
+    rules = VerificationService(db.session).list_rules()
+    versions_by_rule = {r.id: mgr.list_versions(r.id) for r in rules}
+    return render_template(
+        "admin/rules.html",
+        rules=rules,
+        versions_by_rule=versions_by_rule,
+        dependencies=mgr.list_dependencies(),
+        exec_logs=mgr.list_execution_history(per_page=25).items,
+        suite_results=mgr.run_builtin_rule_suite(),
     )
 
 
