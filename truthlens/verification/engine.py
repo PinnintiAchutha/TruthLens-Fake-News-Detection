@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from truthlens.database.models import (
     DuplicateRecord,
@@ -352,8 +352,10 @@ class VerificationService:
         page: int = 1,
         per_page: int = 20,
     ) -> PageResult[VerificationResult]:
-        stmt = select(VerificationResult).order_by(
-            VerificationResult.created_at.desc(), VerificationResult.id.desc()
+        stmt = (
+            select(VerificationResult)
+            .options(joinedload(VerificationResult.article))
+            .order_by(VerificationResult.created_at.desc(), VerificationResult.id.desc())
         )
         if assessment:
             stmt = stmt.where(VerificationResult.assessment == assessment.strip())

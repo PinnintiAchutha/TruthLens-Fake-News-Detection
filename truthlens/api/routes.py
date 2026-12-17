@@ -12,8 +12,10 @@ from truthlens.admin.policies import PolicyService, UserActivityReportService
 from truthlens.analytics.service import AnalyticsService
 from truthlens.analytics.trends import AdvancedAnalyticsService
 from truthlens.auth.service import AuthService
+from truthlens.database.cache import registry_cache
 from truthlens.database.extensions import db
-from truthlens.monitoring.error_tracker import PerformanceMonitorService
+from truthlens.jobs.runner import job_runner
+from truthlens.monitoring.error_tracker import ErrorTrackerService, PerformanceMonitorService
 from truthlens.monitoring.exceptions import ValidationError
 from truthlens.news.extractor import URLExtractor
 from truthlens.news.service import NewsService
@@ -404,5 +406,38 @@ def api_user_activity_report():
         {
             "users": svc.get_user_activity_report(),
             "audit_summary": svc.get_audit_dashboard_summary(),
+        }
+    )
+
+
+@api_bp.get("/monitoring/system")
+@permission_required("view:audit")
+def api_monitoring_system():
+    return jsonify(
+        {
+            "performance": PerformanceMonitorService().get_summary(),
+            "errors": ErrorTrackerService().get_error_summary(),
+            "cache": registry_cache.stats(),
+            "jobs": job_runner.get_stats(),
+        }
+    )
+
+
+@api_bp.get("/jobs")
+@permission_required("manage:system")
+def api_list_jobs():
+    return jsonify(
+        {
+            "stats": job_runner.get_stats(),
+            "items": [
+                {
+                    "job_id": j.job_id,
+                    "name": j.name,
+                    "status": j.status,
+                    "attempts": j.attempts,
+                    "error": j.error,
+                }
+                for j in job_runner.list_jobs()[:50]
+            ],
         }
     )

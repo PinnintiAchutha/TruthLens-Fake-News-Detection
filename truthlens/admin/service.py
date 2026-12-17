@@ -264,3 +264,22 @@ class AdminService:
             details=restored,
         )
         return restored
+
+    def verify_backup_integrity(self, backup_id: int) -> dict[str, object]:
+        """Verify backup file presence and SHA-256 digest without mutating database."""
+        record = self.backup_repo.get(backup_id)
+        if record is None:
+            raise NotFoundError(f"Backup #{backup_id} not found.")
+        path = Path(record.file_path)
+        if not path.is_file():
+            return {"backup_id": backup_id, "valid": False, "reason": "file_missing"}
+        raw_text = path.read_text(encoding="utf-8")
+        actual = sha256_hexdigest(raw_text)
+        valid = actual == record.checksum_sha256
+        return {
+            "backup_id": backup_id,
+            "filename": record.filename,
+            "valid": valid,
+            "expected_checksum": record.checksum_sha256,
+            "actual_checksum": actual,
+        }
