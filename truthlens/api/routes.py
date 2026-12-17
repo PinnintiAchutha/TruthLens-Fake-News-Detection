@@ -22,7 +22,7 @@ from truthlens.database.maintenance import BackupAutomationService, DatabaseOpti
 from truthlens.jobs.runner import job_runner
 from truthlens.jobs.scheduler import LocalTaskScheduler
 from truthlens.monitoring.error_tracker import PerformanceMonitorService
-from truthlens.monitoring.exceptions import ValidationError
+from truthlens.monitoring.exceptions import NotFoundError, ValidationError
 from truthlens.monitoring.health import PlatformMonitorService
 from truthlens.monitoring.metrics_exporter import PrometheusMetricsExporter
 from truthlens.news.batch_ingestion import BatchIngestionService
@@ -32,6 +32,9 @@ from truthlens.news.research import NewsResearchService
 from truthlens.news.service import NewsService
 from truthlens.notifications.service import NotificationService
 from truthlens.reports.builder import CustomReportBuilder, ScheduledReportService
+from truthlens.reports.html_dossier import HTMLDossierGenerator
+from truthlens.reports.markdown_digest import MarkdownDigestGenerator
+from truthlens.reports.sarif_export import StructuredBundleExporter
 from truthlens.reports.templates_service import (
     DashboardCustomizationService,
     HistoricalComparisonReportService,
@@ -1065,3 +1068,78 @@ def api_admin_diagnostics():
 def api_verification_rule_coverage():
     report = RuleCoverageAuditor(db.session).audit()
     return jsonify(report.to_dict())
+
+
+def _load_article_result_parts(article_id: int):
+    art = NewsService(db.session).get_article(article_id)
+    latest = art.verification_results[-1] if art.verification_results else None
+    if latest is None:
+        raise NotFoundError(f"Article #{article_id} has no verification results yet.")
+    indicators = json.loads(latest.indicators_json or "[]")
+    rule_details = json.loads(latest.rule_details_json or "[]")
+    return art, latest, indicators, rule_details
+
+
+@api_bp.get("/articles/<int:article_id>/sarif")
+@permission_required("export:reports")
+def api_article_sarif(article_id: int):
+    art, latest, _, rule_details = _load_article_result_parts(article_id)
+    sarif = StructuredBundleExporter().to_sarif(
+        article_id=art.id,
+        title=art.title,
+        source_url=art.source_url,
+        suspicion_score=latest.suspicion_score,
+        assessment=latest.assessment,
+        rule_details=rule_details,
+    )
+    return jsonify(sarif)
+
+
+@api_bp.get("/articles/<int:article_id>/jsonld")
+@permission_required("export:reports")
+def api_article_jsonld(article_id: int):
+    art, latest, _, _ = _load_article_result_parts(article_id)
+    payload = StructuredBundleExporter().to_jsonld_claim_review(
+        article_id=art.id,
+        title=art.title,
+        source_url=art.source_url,
+        suspicion_score=latest.suspicion_score,
+        assessment=latest.assessment,
+        explanation=latest.explanation,
+    )
+    return jsonify(payload)
+
+
+@api_bp.get("/articles/<int:article_id>/brief.md")
+@permission_required("export:reports")
+def api_article_markdown_brief(article_id: int):
+    art, latest, indicators, rule_details = _load_article_result_parts(article_id)
+    md = MarkdownDigestGenerator().render_article_brief(
+        article_id=art.id,
+        title=art.title,
+        source_domain=art.source_domain,
+        suspicion_score=latest.suspicion_score,
+        assessment=latest.assessment,
+        explanation=latest.explanation,
+        indicators=indicators,
+        rule_details=rule_details,
+    )
+    return Response(md, mimetype="text/markdown; charset=utf-8")
+
+
+@api_bp.get("/articles/<int:article_id>/dossier.html")
+@permission_required("export:reports")
+def api_article_html_dossier(article_id: int):
+    art, latest, indicators, rule_details = _load_article_result_parts(article_id)
+    html = HTMLDossierGenerator().render(
+        article_id=art.id,
+        title=art.title,
+        source_domain=art.source_domain,
+        author=art.author,
+        suspicion_score=latest.suspicion_score,
+        assessment=latest.assessment,
+        explanation=latest.explanation,
+        indicators=indicators,
+        rule_details=rule_details,
+    )
+    return Response(html, mimetype="text/html; charset=utf-8")
