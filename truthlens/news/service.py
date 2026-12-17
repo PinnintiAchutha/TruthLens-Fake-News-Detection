@@ -7,7 +7,7 @@ import re
 from datetime import datetime
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from truthlens.database.models import NewsArticle, User, UserFeedback
 from truthlens.database.repository import BaseRepository, PageResult
@@ -151,7 +151,11 @@ class NewsService:
         page: int = 1,
         per_page: int = 20,
     ) -> PageResult[NewsArticle]:
-        stmt = select(NewsArticle).order_by(NewsArticle.created_at.desc(), NewsArticle.id.desc())
+        stmt = (
+            select(NewsArticle)
+            .options(selectinload(NewsArticle.verification_results))
+            .order_by(NewsArticle.created_at.desc(), NewsArticle.id.desc())
+        )
         if search:
             pat = f"%{search.strip()}%"
             stmt = stmt.where(

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import traceback
+from collections import Counter
 
 import numpy as np
 from sqlalchemy import select
@@ -61,6 +62,18 @@ class ErrorTrackerService:
         entry.resolved = True
         self.repo.commit()
         return entry
+
+    def get_error_summary(self) -> dict[str, object]:
+        all_rows = self.repo.list_all(order_by=ErrorLog.id.desc(), limit=500)
+        unresolved = [r for r in all_rows if not r.resolved]
+        code_counts = Counter(r.error_code for r in unresolved)
+        return {
+            "total_sampled": len(all_rows),
+            "unresolved_count": len(unresolved),
+            "top_unresolved_codes": [
+                {"error_code": code, "count": cnt} for code, cnt in code_counts.most_common(5)
+            ],
+        }
 
 
 class PerformanceMonitorService:
