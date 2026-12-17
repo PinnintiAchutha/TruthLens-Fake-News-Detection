@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Moderation Triage &amp; Diagnostics – TruthLens{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+  <div>
+    <h3 class="fw-bold mb-0">Moderation Triage Queue &amp; Platform Readiness</h3>
+    <p class="text-muted small mb-0">Risk-prioritized moderation queue, verification latency SLA, domain risk leaderboard, and runtime diagnostics.</p>
+  </div>
+  <span class="badge {% if diagnostics.overall_status == 'ok' %}bg-success{% elif diagnostics.overall_status == 'warn' %}bg-warning text-dark{% else %}bg-danger{% endif %} fs-6">
+    Runtime: {{ diagnostics.overall_status|upper }} ({{ diagnostics.table_count }} tables)
+  </span>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-md-3"><div class="tl-card p-3"><div class="text-muted small">Pending Triage Items</div><div class="tl-kpi-value">{{ queue|length }}</div></div></div>
+  <div class="col-md-3"><div class="tl-card p-3"><div class="text-muted small">Verification p50 / p95</div><div class="tl-kpi-value">{{ "%.1f"|format(sla.p50_ms) }} / {{ "%.1f"|format(sla.p95_ms) }} ms</div></div></div>
+  <div class="col-md-3"><div class="tl-card p-3"><div class="text-muted small">SLA Compliance</div><div class="tl-kpi-value">{{ 'PASS' if sla.sla_compliant else 'BREACH' }}</div></div></div>
+  <div class="col-md-3"><div class="tl-card p-3"><div class="text-muted small">Python Runtime</div><div class="tl-kpi-value">{{ diagnostics.python_version }}</div></div></div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-8">
+    <div class="tl-card p-3 h-100">
+      <h6 class="fw-bold mb-3">Prioritized Moderation Queue</h6>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+          <thead class="table-light">
+            <tr><th>Tier</th><th>Article</th><th>Priority</th><th>Reasons</th><th></th></tr>
+          </thead>
+          <tbody>
+            {% for item in queue %}
+            <tr class="small">
+              <td><span class="badge {% if item.priority_tier == 'P1_critical' %}bg-danger{% elif item.priority_tier == 'P2_high' %}bg-warning text-dark{% else %}bg-secondary{% endif %}">{{ item.priority_tier }}</span></td>
+              <td class="fw-semibold">{{ item.title[:70] }}</td>
+              <td>{{ "%.1f"|format(item.priority_score) }}</td>
+              <td>{{ item.reasons|join(' ') }}</td>
+              <td class="text-end"><a class="btn btn-outline-primary btn-sm" href="{{ url_for('web.verification_result', article_id=item.article_id) }}">Inspect</a></td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5" class="text-muted small">Moderation queue is currently clear.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="tl-card p-3 h-100">
+      <h6 class="fw-bold mb-3">High-Risk Domain Leaderboard</h6>
+      <ul class="list-group list-group-flush small">
+        {% for row in leaderboard %}
+        <li class="list-group-item px-0 d-flex justify-content-between">
+          <span><strong>{{ row.domain }}</strong> ({{ row.article_count }})</span>
+          <span class="text-muted">{{ "%.1f"|format(row.avg_suspicion_score) }}/100</span>
+        </li>
+        {% else %}
+        <li class="list-group-item px-0 text-muted">No domain metrics recorded yet.</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}
