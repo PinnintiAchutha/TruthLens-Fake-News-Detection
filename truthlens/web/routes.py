@@ -40,6 +40,7 @@ from truthlens.users.organizations import OrganizationService, PermissionMatrixS
 from truthlens.users.service import UserService
 from truthlens.users.teams import TeamService, UserAnalyticsService
 from truthlens.verification.engine import VerificationService
+from truthlens.verification.factcheck import FactCheckRegistryService
 from truthlens.verification.policies import VerificationPolicyService
 from truthlens.verification.rule_management import RuleManagementService
 from truthlens.web.forms import (
@@ -1090,3 +1091,54 @@ def mark_all_notifications_read():
     NotificationService(db.session).mark_all_read(current_user.id)
     flash("All notifications marked as read.", "info")
     return redirect(url_for("web.profile_page"))
+
+
+# 17. Fact-Check Cross-Reference Registry UI
+@web_bp.route("/factchecks", methods=["GET", "POST"])
+@permission_required("view:history")
+def factchecks_page():
+    svc = FactCheckRegistryService(db.session)
+    match_results = None
+    if request.method == "POST":
+        action = request.form.get("action", "register")
+        try:
+            if action == "match":
+                match_results = svc.match_article_claims(
+                    title=request.form.get("match_title", ""),
+                    content=request.form.get("match_content", ""),
+                    min_similarity=0.20,
+                )
+            else:
+                if not current_user.has_permission("manage:sources"):
+                    flash("Moderator or Admin permission required to register claims.", "danger")
+                    return redirect(url_for("web.factchecks_page"))
+                svc.register_factcheck(
+                    claim_text=request.form.get("claim_text", ""),
+                    raw_rating=request.form.get("raw_rating", "false"),
+                    publisher_name=request.form.get("publisher_name", ""),
+                    reference_url=request.form.get("reference_url", ""),
+                    language=request.form.get("language", "en"),
+                    actor=current_user,
+                )
+                flash("Fact-check reference registered.", "success")
+                return redirect(url_for("web.factchecks_page"))
+        except TruthLensError as exc:
+            flash(exc.message, "danger")
+
+    verdict = request.args.get("verdict", default="").strip() or None
+    page = request.args.get("page", default=1, type=int)
+    pager = svc.list_factchecks(verdict=verdict, page=page, per_page=20)
+    return render_template(
+        "sources/factchecks.html",
+        pager=pager,
+        verdict=verdict or "",
+        match_results=match_results,
+    )
+
+
+@web_bp.post("/factchecks/<int:reference_id>/deactivate")
+@permission_required("manage:sources")
+def deactivate_factcheck_web(reference_id: int):
+    FactCheckRegistryService(db.session).deactivate_factcheck(reference_id, actor=current_user)
+    flash("Fact-check reference deactivated.", "info")
+    return redirect(url_for("web.factchecks_page"))
