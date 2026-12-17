@@ -737,3 +737,67 @@ class VerificationPolicy(TimestampMixin, Base):
     is_default: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     description: Mapped[str] = mapped_column(String(255), default="", nullable=False)
+
+
+class NewsEvent(TimestampMixin, Base):
+    """Groups related news articles and duplicates under a tracked real-world event."""
+
+    __tablename__ = "news_events"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    slug: Mapped[str] = mapped_column(String(200), unique=True, nullable=False, index=True)
+    summary: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    event_date: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    status: Mapped[str] = mapped_column(String(32), default="active", nullable=False, index=True)
+    created_by_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+
+    article_links: Mapped[list[NewsEventArticle]] = relationship(
+        back_populates="event", cascade="all, delete-orphan"
+    )
+
+
+class NewsEventArticle(TimestampMixin, Base):
+    """Associates a NewsArticle with a tracked NewsEvent."""
+
+    __tablename__ = "news_event_articles"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    event_id: Mapped[int] = mapped_column(
+        ForeignKey("news_events.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    article_id: Mapped[int] = mapped_column(
+        ForeignKey("news_articles.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    role_in_event: Mapped[str] = mapped_column(String(32), default="corroborating", nullable=False)
+
+    event: Mapped[NewsEvent] = relationship(back_populates="article_links")
+
+    __table_args__ = (
+        UniqueConstraint("event_id", "article_id", name="uq_news_event_article"),
+    )
+
+
+class ArticleEvidence(TimestampMixin, Base):
+    """Structured primary-source citations and corroborating/contradicting evidence."""
+
+    __tablename__ = "article_evidence"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    article_id: Mapped[int] = mapped_column(
+        ForeignKey("news_articles.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    reference_url: Mapped[str | None] = mapped_column(String(2048), nullable=True)
+    source_domain: Mapped[str | None] = mapped_column(String(255), nullable=True, index=True)
+    citation_title: Mapped[str] = mapped_column(String(240), nullable=False)
+    evidence_type: Mapped[str] = mapped_column(
+        String(48), default="primary_document", nullable=False
+    )
+    stance: Mapped[str] = mapped_column(String(24), default="supporting", nullable=False)
+    verification_status: Mapped[str] = mapped_column(String(24), default="pending", nullable=False)
+    notes: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    added_by_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
