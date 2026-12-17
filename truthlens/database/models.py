@@ -801,3 +801,22 @@ class ArticleEvidence(TimestampMixin, Base):
     added_by_id: Mapped[int | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
+
+
+class OrganizationPolicy(TimestampMixin, Base):
+    """Per-organization verification, export, and domain governance policy."""
+
+    __tablename__ = "organization_policies"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    organization_id: Mapped[int] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), unique=True, nullable=False
+    )
+    default_verification_policy_slug: Mapped[str] = mapped_column(
+        String(120), default="balanced-editorial", nullable=False
+    )
+    require_url_verification: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    allow_external_exports: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    audit_retention_days: Mapped[int] = mapped_column(Integer, default=365, nullable=False)
+    allowed_domains_json: Mapped[str] = mapped_column(Text, default="[]", nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
