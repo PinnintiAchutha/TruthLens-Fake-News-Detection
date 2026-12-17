@@ -31,6 +31,7 @@ class StructuredFormatter(logging.Formatter):
 def configure_logging(log_dir: Path | None = None, level: int = logging.INFO) -> logging.Logger:
     """Configure root truthlens logger with console and optional rotating file output."""
     logger = logging.getLogger("truthlens")
+    logger.disabled = False
     logger.setLevel(level)
     logger.handlers.clear()
 
