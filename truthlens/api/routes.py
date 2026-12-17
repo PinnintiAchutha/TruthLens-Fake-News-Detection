@@ -42,6 +42,7 @@ from truthlens.verification.engine import VerificationService
 from truthlens.verification.factcheck import FactCheckRegistryService
 from truthlens.verification.policies import VerificationAnalyticsService, VerificationPolicyService
 from truthlens.verification.rule_management import RuleManagementService
+from truthlens.verification.rule_packs import RulePackEvaluator
 
 api_bp = Blueprint("api", __name__, url_prefix="/api/v1")
 
@@ -971,3 +972,28 @@ def api_match_factchecks():
         min_similarity=float(payload.get("min_similarity", 0.25)),
     )
     return jsonify({"count": len(matches), "matches": [m.to_dict() for m in matches]})
+
+
+@api_bp.get("/verification/rule-packs")
+@permission_required("view:history")
+def api_list_rule_packs():
+    evaluator = RulePackEvaluator()
+    return jsonify({"items": [p.to_dict() for p in evaluator.list_packs()]})
+
+
+@api_bp.post("/verification/rule-packs/evaluate")
+@permission_required("verify:news")
+def api_evaluate_rule_pack():
+    payload = _json_body()
+    evaluator = RulePackEvaluator()
+    res = evaluator.evaluate(
+        title=str(payload.get("title", "")),
+        content=str(payload.get("content", "")),
+        source_url=payload.get("source_url"),
+        source_domain=payload.get("source_domain"),
+        declared_published_at=payload.get("declared_published_at"),
+        declared_region=payload.get("declared_region"),
+        declared_language=payload.get("declared_language"),
+        pack_slug=str(payload.get("pack_slug", "general_editorial")),
+    )
+    return jsonify(res.to_dict())
