@@ -294,6 +294,8 @@ class VerificationResult(TimestampMixin, Base):
             "suspicion_score >= 0.0 AND suspicion_score <= 100.0",
             name="ck_verification_score_range",
         ),
+        Index("ix_verif_results_assessment_created", "assessment", "created_at"),
+        Index("ix_verif_results_article_created", "article_id", "created_at"),
     )
 
 
@@ -486,6 +488,10 @@ class RequestMetric(TimestampMixin, Base):
     method: Mapped[str] = mapped_column(String(16), nullable=False)
     status_code: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
     duration_ms: Mapped[float] = mapped_column(Float, nullable=False)
+
+    __table_args__ = (
+        Index("ix_request_metrics_endpoint_created", "endpoint", "created_at"),
+    )
 
 
 class SourceChangeHistory(TimestampMixin, Base):

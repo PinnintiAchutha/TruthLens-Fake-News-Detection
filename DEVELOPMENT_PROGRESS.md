@@ -36,6 +36,7 @@ Last Updated: 2026-12-17
 - [x] **Phase 27 – News Research Management:** `NewsEvent`, `NewsEventArticle`, and `ArticleEvidence` models + Alembic migration, `NewsResearchService` (event dossiers, evidence citations, source lineage checks).
 - [x] **Phase 28 – Enterprise Administration:** `OrganizationPolicy` model + Alembic migration, `OrganizationGovernanceService` (per-org policies & team-based access enforcement), and `AdminAuditReportService` (PDF/CSV/JSON audit reports).
 - [x] **Phase 29 – Advanced Reporting:** `ReportTemplate` & `DashboardPreference` models + Alembic migration, `ReportTemplateService`, `HistoricalComparisonReportService`, and `DashboardCustomizationService`.
+- [x] **Phase 30 – Platform Reliability:** Composite query indexes + Alembic migration (`85965d64f023`), SQLite runtime pragma tuning & registry cache warming (`DatabaseOptimizerService`), blocked-domain TTL caching, `LocalTaskScheduler` maintenance tick coordinator, and `/api/v1/jobs/run-maintenance` & `/api/v1/monitoring/cache-warm` endpoints.
 
 ---
 

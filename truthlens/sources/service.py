@@ -244,6 +244,15 @@ class SourceRegistryService:
         candidates = _domain_candidates(domain)
         if not candidates:
             return None
+        cache_key = f"{self._cache_prefix()}blocked:{candidates[0]}"
+        cached_id = registry_cache.get(cache_key)
+        if cached_id == -1:
+            return None
+        if isinstance(cached_id, int):
+            hit = self.blocked_repo.get(cached_id)
+            if hit is not None and hit.is_active:
+                return hit
+
         rows = list(
             self.blocked_repo.session.scalars(
                 select(BlockedDomain).where(
@@ -254,7 +263,9 @@ class SourceRegistryService:
         by_domain = {r.domain: r for r in rows}
         for cand in candidates:
             if cand in by_domain:
+                registry_cache.set(cache_key, by_domain[cand].id)
                 return by_domain[cand]
+        registry_cache.set(cache_key, -1)
         return None
 
     # --- News Sources ---
