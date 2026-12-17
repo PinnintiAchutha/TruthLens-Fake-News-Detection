@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+
 from truthlens.app import create_app
 from truthlens.database.extensions import db
 from truthlens.database.seed import seed_defaults
@@ -13,4 +15,6 @@ with app.app_context():
     seed_defaults(db.session, create_demo_users=True)
 
 if __name__ == "__main__":
-    app.run(host="127.0.0.1", port=5000, debug=False)
+    host = os.getenv("TRUTHLENS_HOST", "127.0.0.1")
+    port = int(os.getenv("TRUTHLENS_PORT", "5000"))
+    app.run(host=host, port=port, debug=False)

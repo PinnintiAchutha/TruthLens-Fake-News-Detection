@@ -1,0 +1,36 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: truthlens
+      POSTGRES_USER: truthlens
+      POSTGRES_PASSWORD: truthlens_dev_password
+    volumes:
+      - truthlens_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U truthlens -d truthlens"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  web:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      FLASK_ENV: production
+      SECRET_KEY: change-me-in-production-use-long-random-secret
+      DATABASE_URL: postgresql+psycopg2://truthlens:truthlens_dev_password@db:5432/truthlens
+      SESSION_COOKIE_SECURE: "false"
+    ports:
+      - "5000:5000"
+    volumes:
+      - ./backups:/app/backups
+      - ./reports_output:/app/reports_output
+      - ./logs:/app/logs
+
+volumes:
+  truthlens_pgdata:
