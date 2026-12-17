@@ -63,6 +63,89 @@
   </div>
 </div>
 
+{% if organizations and users %}
+<div class="row g-3 mb-4">
+  <div class="col-lg-6">
+    <div class="tl-card p-3 h-100">
+      <h6 class="fw-bold mb-3">Assign Organization &amp; Team Members</h6>
+      <form method="post" action="{{ url_for('web.admin_add_org_member') }}" class="row g-2 mb-3">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="col-4">
+          <select name="organization_id" class="form-select form-select-sm">
+            {% for org in organizations %}<option value="{{ org.id }}">{{ org.name }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-3">
+          <select name="user_id" class="form-select form-select-sm">
+            {% for u in users %}<option value="{{ u.id }}">{{ u.username }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-3">
+          <select name="org_role" class="form-select form-select-sm">
+            <option value="member">member</option>
+            <option value="editor">editor</option>
+            <option value="admin">admin</option>
+            <option value="owner">owner</option>
+          </select>
+        </div>
+        <div class="col-2 d-grid"><button class="btn btn-outline-primary btn-sm" type="submit">Add</button></div>
+      </form>
+      {% if teams %}
+      <form method="post" action="{{ url_for('web.admin_add_team_member') }}" class="row g-2">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="col-4">
+          <select name="team_id" class="form-select form-select-sm">
+            {% for t in teams %}<option value="{{ t.id }}">{{ t.name }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-3">
+          <select name="user_id" class="form-select form-select-sm">
+            {% for u in users %}<option value="{{ u.id }}">{{ u.username }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-3">
+          <select name="team_role" class="form-select form-select-sm">
+            <option value="member">member</option>
+            <option value="reviewer">reviewer</option>
+            <option value="lead">lead</option>
+          </select>
+        </div>
+        <div class="col-2 d-grid"><button class="btn btn-outline-secondary btn-sm" type="submit">Assign</button></div>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="tl-card p-3 h-100">
+      <h6 class="fw-bold mb-3">Organization Governance Policies</h6>
+      <form method="post" action="{{ url_for('web.admin_update_org_policy') }}" class="row g-2 mb-3">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="col-4">
+          <select name="organization_id" class="form-select form-select-sm">
+            {% for org in organizations %}<option value="{{ org.id }}">{{ org.name }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-4"><input type="text" name="default_verification_policy_slug" value="balanced-editorial" class="form-control form-control-sm"></div>
+        <div class="col-4"><input type="number" name="audit_retention_days" value="365" min="30" class="form-control form-control-sm"></div>
+        <div class="col-6"><input type="text" name="allowed_domains" placeholder="reuters.com, bbc.com" class="form-control form-control-sm"></div>
+        <div class="col-3 form-check mt-2 ms-1"><input type="checkbox" name="allow_external_exports" class="form-check-input" checked><label class="form-check-label small">Exports</label></div>
+        <div class="col-2 d-grid"><button class="btn btn-primary btn-sm" type="submit">Save</button></div>
+      </form>
+      <ul class="list-group list-group-flush small">
+        {% for org in organizations %}
+        {% set pol = org_policies.get(org.id) %}
+        <li class="list-group-item px-0 d-flex justify-content-between">
+          <span><strong>{{ org.name }}</strong></span>
+          <span class="text-muted">{{ pol.default_verification_policy_slug if pol else 'default (unset)' }}{% if pol %} &middot; {{ pol.audit_retention_days }}d retention{% endif %}</span>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
+{% endif %}
+
 <div class="tl-card p-3">
   <h6 class="fw-bold mb-3">RBAC Role-Permission Matrix</h6>
   <div class="row g-2 small">
