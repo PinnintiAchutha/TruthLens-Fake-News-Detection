@@ -35,6 +35,7 @@ from truthlens.reports.builder import CustomReportBuilder, ScheduledReportServic
 from truthlens.reports.service import ReportService
 from truthlens.security.rbac import permission_required
 from truthlens.sources.service import SourceRegistryService
+from truthlens.users.governance import OrganizationGovernanceService
 from truthlens.users.organizations import OrganizationService, PermissionMatrixService
 from truthlens.users.service import UserService
 from truthlens.users.teams import TeamService, UserAnalyticsService
@@ -560,10 +561,16 @@ def admin_organizations_page():
     org_svc = OrganizationService(db.session)
     team_svc = TeamService(db.session)
     ua_svc = UserAnalyticsService(db.session)
+    gov_svc = OrganizationGovernanceService(db.session)
+    orgs = org_svc.list_organizations(per_page=50).items
+    users = UserService(db.session).list_users(per_page=100).items
+    org_policies = {o.id: gov_svc.get_org_policy(o.id) for o in orgs}
     return render_template(
         "admin/organizations.html",
-        organizations=org_svc.list_organizations(per_page=50).items,
+        organizations=orgs,
         teams=team_svc.list_teams(),
+        users=users,
+        org_policies=org_policies,
         rbac_matrix=PermissionMatrixService(db.session).get_matrix(),
         user_analytics=ua_svc.get_user_analytics(),
         admin_monitor=ua_svc.get_admin_activity_monitor(),
@@ -597,6 +604,67 @@ def admin_create_team():
         flash("Team created.", "success")
     except TruthLensError as exc:
         flash(exc.message, "danger")
+    return redirect(url_for("web.admin_organizations_page"))
+
+
+@web_bp.post("/admin/organizations/members/add")
+@permission_required("manage:users")
+def admin_add_org_member():
+    try:
+        OrganizationService(db.session).add_member(
+            organization_id=int(request.form.get("organization_id", 0)),
+            user_id=int(request.form.get("user_id", 0)),
+            org_role=request.form.get("org_role", "member"),
+            actor=current_user,
+        )
+        flash("User added to organization.", "success")
+    except (TruthLensError, ValueError) as exc:
+        msg = exc.message if isinstance(exc, TruthLensError) else str(exc)
+        flash(msg, "danger")
+    return redirect(url_for("web.admin_organizations_page"))
+
+
+@web_bp.post("/admin/teams/members/add")
+@permission_required("manage:users")
+def admin_add_team_member():
+    try:
+        TeamService(db.session).add_member(
+            team_id=int(request.form.get("team_id", 0)),
+            user_id=int(request.form.get("user_id", 0)),
+            team_role=request.form.get("team_role", "member"),
+            actor=current_user,
+        )
+        flash("User added to team.", "success")
+    except (TruthLensError, ValueError) as exc:
+        msg = exc.message if isinstance(exc, TruthLensError) else str(exc)
+        flash(msg, "danger")
+    return redirect(url_for("web.admin_organizations_page"))
+
+
+@web_bp.post("/admin/organizations/policy")
+@permission_required("manage:users")
+def admin_update_org_policy():
+    try:
+        domains = [
+            d.strip()
+            for d in (request.form.get("allowed_domains") or "").split(",")
+            if d.strip()
+        ]
+        OrganizationGovernanceService(db.session).set_org_policy(
+            organization_id=int(request.form.get("organization_id", 0)),
+            default_verification_policy_slug=request.form.get(
+                "default_verification_policy_slug", "balanced-editorial"
+            ),
+            require_url_verification=request.form.get("require_url_verification") == "on",
+            allow_external_exports=request.form.get("allow_external_exports") == "on",
+            audit_retention_days=int(request.form.get("audit_retention_days", "365")),
+            allowed_domains=domains,
+            actor=current_user,
+        )
+        flash("Organization governance policy updated.", "success")
+    except (TruthLensError, ValueError) as exc:
+        msg = exc.message if isinstance(exc, TruthLensError) else str(exc)
+        flash(msg, "danger")
     return redirect(url_for("web.admin_organizations_page"))
 
 
