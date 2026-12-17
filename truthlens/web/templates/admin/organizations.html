@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}Organizations &amp; Teams – TruthLens{% endblock %}
+{% block content %}
+<h3 class="fw-bold mb-1">Enterprise Organizations, Teams &amp; User Analytics</h3>
+<p class="text-muted small mb-4">Manage tenant organizations, functional review teams, dynamic RBAC permissions, and activity analytics.</p>
+
+<div class="row g-3 mb-4">
+  <div class="col-md-3"><div class="tl-card p-3"><div class="text-muted small">Total Users</div><div class="tl-kpi-value">{{ user_analytics.total_users }}</div></div></div>
+  <div class="col-md-3"><div class="tl-card p-3"><div class="text-muted small">Active / Locked</div><div class="tl-kpi-value">{{ user_analytics.active_users }} / {{ user_analytics.locked_users }}</div></div></div>
+  <div class="col-md-3"><div class="tl-card p-3"><div class="text-muted small">Organizations</div><div class="tl-kpi-value">{{ organizations|length }}</div></div></div>
+  <div class="col-md-3"><div class="tl-card p-3"><div class="text-muted small">Privileged Admin Events</div><div class="tl-kpi-value">{{ admin_monitor.privileged_event_count }}</div></div></div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-6">
+    <div class="tl-card p-3 h-100">
+      <h6 class="fw-bold mb-3">Organizations</h6>
+      <form method="post" action="{{ url_for('web.admin_create_organization') }}" class="row g-2 mb-3">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="col-5"><input type="text" name="name" class="form-control form-control-sm" placeholder="Organization name" required></div>
+        <div class="col-4"><input type="text" name="plan_tier" value="enterprise" class="form-control form-control-sm"></div>
+        <div class="col-3 d-grid"><button class="btn btn-primary btn-sm" type="submit">Create Org</button></div>
+      </form>
+      <ul class="list-group list-group-flush small">
+        {% for org in organizations %}
+        <li class="list-group-item px-0 d-flex justify-content-between">
+          <span><strong>{{ org.name }}</strong> (<code>{{ org.slug }}</code>)</span>
+          <span class="text-muted">{{ org.plan_tier }} &middot; {{ org.members|length }}/{{ org.max_members }}</span>
+        </li>
+        {% else %}
+        <li class="list-group-item px-0 text-muted">No organizations created yet.</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="tl-card p-3 h-100">
+      <h6 class="fw-bold mb-3">Functional Teams ({{ teams|length }})</h6>
+      {% if organizations %}
+      <form method="post" action="{{ url_for('web.admin_create_team') }}" class="row g-2 mb-3">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="col-4">
+          <select name="organization_id" class="form-select form-select-sm">
+            {% for org in organizations %}<option value="{{ org.id }}">{{ org.name }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-5"><input type="text" name="name" class="form-control form-control-sm" placeholder="Team name" required></div>
+        <div class="col-3 d-grid"><button class="btn btn-outline-primary btn-sm" type="submit">Create Team</button></div>
+      </form>
+      {% endif %}
+      <ul class="list-group list-group-flush small">
+        {% for t in teams %}
+        <li class="list-group-item px-0 d-flex justify-content-between">
+          <span><strong>{{ t.name }}</strong> (Org #{{ t.organization_id }})</span>
+          <span class="text-muted">{{ t.members|length }} members</span>
+        </li>
+        {% else %}
+        <li class="list-group-item px-0 text-muted">No teams created yet.</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
+
+<div class="tl-card p-3">
+  <h6 class="fw-bold mb-3">RBAC Role-Permission Matrix</h6>
+  <div class="row g-2 small">
+    {% for role_name, perms in rbac_matrix.items() %}
+    <div class="col-md-6">
+      <div class="border rounded p-2 h-100">
+        <div class="fw-bold text-uppercase mb-1">{{ role_name }}</div>
+        <div>
+          {% for p in perms %}
+          <span class="badge bg-light text-dark border me-1 mb-1">{{ p }}</span>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

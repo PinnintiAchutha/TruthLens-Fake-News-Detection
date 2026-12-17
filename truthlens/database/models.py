@@ -654,3 +654,48 @@ class ArticleVersion(TimestampMixin, Base):
     __table_args__ = (
         UniqueConstraint("article_id", "version_number", name="uq_article_version_num"),
     )
+
+
+class Team(TimestampMixin, Base):
+    """Sub-organization functional team (e.g. Fact-Check Desk, Source Audit)."""
+
+    __tablename__ = "teams"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    organization_id: Mapped[int] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    description: Mapped[str] = mapped_column(String(255), default="", nullable=False)
+    lead_user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+
+    members: Mapped[list[TeamMember]] = relationship(
+        back_populates="team", cascade="all, delete-orphan"
+    )
+
+    __table_args__ = (
+        UniqueConstraint("organization_id", "name", name="uq_org_team_name"),
+    )
+
+
+class TeamMember(TimestampMixin, Base):
+    """Assigns users to functional teams with team-level roles."""
+
+    __tablename__ = "team_members"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    team_id: Mapped[int] = mapped_column(
+        ForeignKey("teams.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    team_role: Mapped[str] = mapped_column(String(32), default="member", nullable=False)
+
+    team: Mapped[Team] = relationship(back_populates="members")
+
+    __table_args__ = (
+        UniqueConstraint("team_id", "user_id", name="uq_team_member"),
+    )

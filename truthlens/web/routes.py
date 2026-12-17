@@ -33,7 +33,9 @@ from truthlens.notifications.service import NotificationService
 from truthlens.reports.service import ReportService
 from truthlens.security.rbac import permission_required
 from truthlens.sources.service import SourceRegistryService
+from truthlens.users.organizations import OrganizationService, PermissionMatrixService
 from truthlens.users.service import UserService
+from truthlens.users.teams import TeamService, UserAnalyticsService
 from truthlens.verification.engine import VerificationService
 from truthlens.verification.rule_management import RuleManagementService
 from truthlens.web.forms import (
@@ -506,6 +508,52 @@ def toggle_user_active(user_id: int):
     except TruthLensError as exc:
         flash(exc.message, "danger")
     return redirect(url_for("web.user_management"))
+
+
+@web_bp.get("/admin/organizations")
+@permission_required("manage:users")
+def admin_organizations_page():
+    org_svc = OrganizationService(db.session)
+    team_svc = TeamService(db.session)
+    ua_svc = UserAnalyticsService(db.session)
+    return render_template(
+        "admin/organizations.html",
+        organizations=org_svc.list_organizations(per_page=50).items,
+        teams=team_svc.list_teams(),
+        rbac_matrix=PermissionMatrixService(db.session).get_matrix(),
+        user_analytics=ua_svc.get_user_analytics(),
+        admin_monitor=ua_svc.get_admin_activity_monitor(),
+    )
+
+
+@web_bp.post("/admin/organizations/create")
+@permission_required("manage:users")
+def admin_create_organization():
+    try:
+        OrganizationService(db.session).create_organization(
+            name=request.form.get("name", ""),
+            plan_tier=request.form.get("plan_tier", "enterprise"),
+            actor=current_user,
+        )
+        flash("Organization created.", "success")
+    except TruthLensError as exc:
+        flash(exc.message, "danger")
+    return redirect(url_for("web.admin_organizations_page"))
+
+
+@web_bp.post("/admin/teams/create")
+@permission_required("manage:users")
+def admin_create_team():
+    try:
+        TeamService(db.session).create_team(
+            organization_id=int(request.form.get("organization_id", 0)),
+            name=request.form.get("name", ""),
+            actor=current_user,
+        )
+        flash("Team created.", "success")
+    except TruthLensError as exc:
+        flash(exc.message, "danger")
+    return redirect(url_for("web.admin_organizations_page"))
 
 
 # 11. Admin Dashboard

@@ -74,6 +74,9 @@
         <a class="nav-link {% if request.endpoint == 'web.user_management' %}active{% endif %}" href="{{ url_for('web.user_management') }}">
           <i class="bi bi-people"></i> User Management
         </a>
+        <a class="nav-link {% if request.endpoint == 'web.admin_organizations_page' %}active{% endif %}" href="{{ url_for('web.admin_organizations_page') }}">
+          <i class="bi bi-building"></i> Orgs &amp; Teams
+        </a>
         {% endif %}
         {% if current_user.has_permission('view:audit') %}
         <a class="nav-link {% if request.endpoint == 'web.audit_logs' %}active{% endif %}" href="{{ url_for('web.audit_logs') }}">
