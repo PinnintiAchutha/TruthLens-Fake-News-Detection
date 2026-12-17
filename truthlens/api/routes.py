@@ -20,6 +20,7 @@ from truthlens.jobs.scheduler import LocalTaskScheduler
 from truthlens.monitoring.error_tracker import PerformanceMonitorService
 from truthlens.monitoring.exceptions import ValidationError
 from truthlens.monitoring.health import PlatformMonitorService
+from truthlens.news.batch_ingestion import BatchIngestionService
 from truthlens.news.extractor import URLExtractor
 from truthlens.news.intelligence import NewsIntelligenceService
 from truthlens.news.research import NewsResearchService
@@ -854,3 +855,58 @@ def api_run_maintenance_tick():
 def api_warm_registry_cache():
     svc = DatabaseOptimizerService(db.session)
     return jsonify(svc.warm_registry_cache())
+
+
+@api_bp.post("/news/batch")
+@permission_required("verify:news")
+def api_batch_ingest_news():
+    svc = BatchIngestionService(db.session)
+    if "file" in request.files and request.files["file"].filename:
+        uploaded = request.files["file"]
+        raw_text = uploaded.read().decode("utf-8", errors="replace")
+        fmt = request.form.get("format") or (
+            "json" if uploaded.filename.lower().endswith(".json") else "csv"
+        )
+        verify_now = request.form.get("verify_immediately", "true").lower() in {
+            "1",
+            "true",
+            "yes",
+        }
+        policy_slug = request.form.get("policy_slug")
+        result = svc.ingest_payload(
+            raw_text,
+            fmt=fmt,
+            verify_immediately=verify_now,
+            policy_slug=policy_slug,
+            actor=current_user,
+            ip_address=request.remote_addr,
+        )
+        return jsonify(result), 201
+
+    payload = request.get_json(silent=True)
+    if isinstance(payload, list):
+        result = svc.ingest_records(payload, actor=current_user, ip_address=request.remote_addr)
+        return jsonify(result), 201
+    if isinstance(payload, dict) and "raw_text" in payload and "format" in payload:
+        result = svc.ingest_payload(
+            str(payload.get("raw_text") or ""),
+            fmt=str(payload.get("format") or "csv"),
+            verify_immediately=bool(payload.get("verify_immediately", True)),
+            policy_slug=payload.get("policy_slug"),
+            actor=current_user,
+            ip_address=request.remote_addr,
+        )
+        return jsonify(result), 201
+    if isinstance(payload, dict) and isinstance(payload.get("articles"), list):
+        result = svc.ingest_records(
+            payload["articles"],
+            verify_immediately=bool(payload.get("verify_immediately", True)),
+            policy_slug=payload.get("policy_slug"),
+            actor=current_user,
+            ip_address=request.remote_addr,
+        )
+        return jsonify(result), 201
+
+    raise ValidationError(
+        "Provide a multipart CSV/JSON file, JSON articles array, or {'format', 'raw_text'}."
+    )

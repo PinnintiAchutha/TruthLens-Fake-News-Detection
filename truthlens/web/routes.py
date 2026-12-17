@@ -27,6 +27,7 @@ from truthlens.database.models import DuplicateRecord, VerificationHistory
 from truthlens.monitoring.audit import AuditService
 from truthlens.monitoring.error_tracker import ErrorTrackerService, PerformanceMonitorService
 from truthlens.monitoring.exceptions import TruthLensError
+from truthlens.news.batch_ingestion import BatchIngestionService
 from truthlens.news.extractor import URLExtractor
 from truthlens.news.service import NewsService
 from truthlens.notifications.service import NotificationService
@@ -209,6 +210,47 @@ def verify_url():
         except TruthLensError as exc:
             flash(exc.message, "danger")
     return render_template("verification/submit_url.html", form=form)
+
+
+@web_bp.route("/verify/batch", methods=["GET", "POST"])
+@permission_required("verify:news")
+def verify_batch():
+    batch_result = None
+    selected_format = "csv"
+    payload_text = ""
+    if request.method == "POST":
+        selected_format = (request.form.get("format") or "csv").strip().lower()
+        payload_text = request.form.get("payload_text") or ""
+        uploaded = request.files.get("batch_file")
+        raw_text = payload_text
+        if uploaded and uploaded.filename:
+            raw_text = uploaded.read().decode("utf-8", errors="replace")
+            if uploaded.filename.lower().endswith(".json"):
+                selected_format = "json"
+            elif uploaded.filename.lower().endswith(".csv"):
+                selected_format = "csv"
+        verify_immediately = request.form.get("verify_immediately") in {"1", "true", "on", "yes"}
+        try:
+            batch_result = BatchIngestionService(db.session).ingest_payload(
+                raw_text,
+                fmt=selected_format,
+                verify_immediately=verify_immediately,
+                actor=current_user,
+                ip_address=request.remote_addr,
+            )
+            flash(
+                f"Batch processed: {batch_result['succeeded']} succeeded, "
+                f"{batch_result['failed']} failed.",
+                "success" if batch_result["failed"] == 0 else "warning",
+            )
+        except TruthLensError as exc:
+            flash(exc.message, "danger")
+    return render_template(
+        "verification/batch_upload.html",
+        batch_result=batch_result,
+        selected_format=selected_format,
+        payload_text=payload_text,
+    )
 
 
 # 6. Verification Results

@@ -34,6 +34,9 @@
         <a class="nav-link {% if request.endpoint == 'web.verify_url' %}active{% endif %}" href="{{ url_for('web.verify_url') }}">
           <i class="bi bi-link-45deg"></i> Verify News URL
         </a>
+        <a class="nav-link {% if request.endpoint == 'web.verify_batch' %}active{% endif %}" href="{{ url_for('web.verify_batch') }}">
+          <i class="bi bi-cloud-upload"></i> Batch CSV/JSON Upload
+        </a>
         {% endif %}
         <a class="nav-link {% if request.endpoint in ['web.news_history', 'web.verification_result'] %}active{% endif %}" href="{{ url_for('web.news_history') }}">
           <i class="bi bi-clock-history"></i> News History
