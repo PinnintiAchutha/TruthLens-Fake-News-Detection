@@ -103,6 +103,23 @@ def generate_report(root: Path = ROOT) -> dict[str, dict[str, int]]:
     return totals
 
 
+def package_breakdown(root: Path = ROOT) -> dict[str, int]:
+    """Return meaningful source LOC grouped by truthlens subpackage."""
+    counts: dict[str, int] = {}
+    tl_root = root / "truthlens"
+    if not tl_root.is_dir():
+        return counts
+    for path in sorted(tl_root.rglob("*")):
+        if not path.is_file() or any(part in EXCLUDED_DIRS for part in path.parts):
+            continue
+        if path.suffix.lower() not in {".py", ".html", ".css", ".js"}:
+            continue
+        rel = path.relative_to(tl_root)
+        pkg = rel.parts[0] if len(rel.parts) > 1 else "root"
+        counts[pkg] = counts.get(pkg, 0) + count_meaningful_lines(path)
+    return dict(sorted(counts.items(), key=lambda kv: kv[1], reverse=True))
+
+
 def main() -> int:
     report = generate_report()
     if "--json" in sys.argv:
@@ -114,6 +131,12 @@ def main() -> int:
     for bucket in ("source", "tests", "migrations", "scripts", "docs", "total"):
         entry = report[bucket]
         print(f"{bucket:<12} | files: {entry['files']:>4} | loc: {entry['loc']:>6}")
+
+    if "--by-package" in sys.argv:
+        print("\nPackage Source LOC Breakdown")
+        print("=" * 42)
+        for pkg, loc in package_breakdown().items():
+            print(f"{pkg:<16} | loc: {loc:>6}")
     return 0
 
 
