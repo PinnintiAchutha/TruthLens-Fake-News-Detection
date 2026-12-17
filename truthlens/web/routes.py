@@ -39,6 +39,7 @@ from truthlens.users.organizations import OrganizationService, PermissionMatrixS
 from truthlens.users.service import UserService
 from truthlens.users.teams import TeamService, UserAnalyticsService
 from truthlens.verification.engine import VerificationService
+from truthlens.verification.policies import VerificationPolicyService
 from truthlens.verification.rule_management import RuleManagementService
 from truthlens.web.forms import (
     BlockedDomainForm,
@@ -834,10 +835,14 @@ def settings_page():
     )
 
 
-@web_bp.get("/admin/rules")
-@permission_required("manage:system")
-def admin_rules_dashboard():
+def _render_admin_rules(
+    *,
+    suite_results=None,
+    sandbox_result=None,
+):
     mgr = RuleManagementService(db.session)
+    pol_svc = VerificationPolicyService(db.session)
+    pol_svc.ensure_defaults()
     rules = VerificationService(db.session).list_rules()
     versions_by_rule = {r.id: mgr.list_versions(r.id) for r in rules}
     return render_template(
@@ -846,8 +851,16 @@ def admin_rules_dashboard():
         versions_by_rule=versions_by_rule,
         dependencies=mgr.list_dependencies(),
         exec_logs=mgr.list_execution_history(per_page=25).items,
-        suite_results=None,
+        policies=pol_svc.list_policies(),
+        suite_results=suite_results,
+        sandbox_result=sandbox_result,
     )
+
+
+@web_bp.get("/admin/rules")
+@permission_required("manage:system")
+def admin_rules_dashboard():
+    return _render_admin_rules()
 
 
 @web_bp.post("/admin/rules/<int:rule_id>/update")
@@ -897,16 +910,69 @@ def admin_rule_delete_dependency(dep_id: int):
 @permission_required("manage:system")
 def run_rule_self_tests():
     mgr = RuleManagementService(db.session)
-    rules = VerificationService(db.session).list_rules()
-    versions_by_rule = {r.id: mgr.list_versions(r.id) for r in rules}
-    return render_template(
-        "admin/rules.html",
-        rules=rules,
-        versions_by_rule=versions_by_rule,
-        dependencies=mgr.list_dependencies(),
-        exec_logs=mgr.list_execution_history(per_page=25).items,
-        suite_results=mgr.run_builtin_rule_suite(),
-    )
+    return _render_admin_rules(suite_results=mgr.run_builtin_rule_suite())
+
+
+@web_bp.post("/admin/rules/<int:rule_id>/rollback")
+@permission_required("manage:system")
+def admin_rule_rollback(rule_id: int):
+    try:
+        ver_num = int(request.form.get("version_number", "1"))
+        _, new_ver = RuleManagementService(db.session).rollback_to_version(
+            rule_id=rule_id,
+            version_number=ver_num,
+            actor=current_user,
+        )
+        flash(f"Rolled back rule to v{ver_num} (saved as v{new_ver.version_number}).", "success")
+    except (TruthLensError, ValueError) as exc:
+        msg = exc.message if isinstance(exc, TruthLensError) else str(exc)
+        flash(msg, "danger")
+    return redirect(url_for("web.admin_rules_dashboard"))
+
+
+@web_bp.post("/admin/rules/sandbox")
+@permission_required("manage:system")
+def admin_rule_sandbox():
+    mgr = RuleManagementService(db.session)
+    try:
+        evaluation = mgr.run_rule_sandbox(
+            rule_code=request.form.get("rule_code", ""),
+            title=request.form.get("title", ""),
+            content=request.form.get("content", ""),
+            source_url=request.form.get("source_url") or None,
+            author=request.form.get("author") or None,
+        )
+        return _render_admin_rules(sandbox_result=evaluation)
+    except TruthLensError as exc:
+        flash(exc.message, "danger")
+        return redirect(url_for("web.admin_rules_dashboard"))
+
+
+@web_bp.post("/admin/rules/policies")
+@permission_required("manage:system")
+def admin_create_verification_policy():
+    pol_svc = VerificationPolicyService(db.session)
+    try:
+        disabled = [
+            c.strip()
+            for c in (request.form.get("disabled_rules") or "").split(",")
+            if c.strip()
+        ]
+        pol_svc.create_policy(
+            name=request.form.get("name", ""),
+            pipeline_name=request.form.get("pipeline_name", "default"),
+            low_max=float(request.form.get("low_max", "29.99")),
+            medium_max=float(request.form.get("medium_max", "59.99")),
+            min_words=int(request.form.get("min_words", "25")),
+            disabled_rules=disabled,
+            description=request.form.get("description", ""),
+            actor=current_user,
+        )
+        flash("Verification policy created.", "success")
+    except (TruthLensError, ValueError) as exc:
+        msg = exc.message if isinstance(exc, TruthLensError) else str(exc)
+        flash(msg, "danger")
+    return redirect(url_for("web.admin_rules_dashboard"))
 
 
 # 16. User Profile & Notifications
