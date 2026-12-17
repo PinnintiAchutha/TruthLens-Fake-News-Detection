@@ -16,6 +16,7 @@ from truthlens.auth.service import AuthService
 from truthlens.database.extensions import db
 from truthlens.database.maintenance import BackupAutomationService, DatabaseOptimizerService
 from truthlens.jobs.runner import job_runner
+from truthlens.jobs.scheduler import LocalTaskScheduler
 from truthlens.monitoring.error_tracker import PerformanceMonitorService
 from truthlens.monitoring.exceptions import ValidationError
 from truthlens.monitoring.health import PlatformMonitorService
@@ -825,3 +826,31 @@ def api_list_jobs():
             ],
         }
     )
+
+
+@api_bp.post("/jobs/run-maintenance")
+@permission_required("manage:system")
+def api_run_maintenance_tick():
+    payload = request.get_json(silent=True) or {}
+    report_dir = Path(current_app.config["REPORT_EXPORT_DIR"])
+    backup_dir = Path(current_app.config["BACKUP_DIR"])
+    report_dir.mkdir(parents=True, exist_ok=True)
+    backup_dir.mkdir(parents=True, exist_ok=True)
+    scheduler = LocalTaskScheduler(runner=job_runner)
+    summary = scheduler.run_maintenance_tick(
+        db.session,
+        report_dir=report_dir,
+        backup_dir=backup_dir,
+        keep_backups=int(payload.get("keep_backups", 10)),
+        keep_metric_days=int(payload.get("keep_metric_days", 30)),
+        create_backup=bool(payload.get("create_backup", True)),
+        actor=current_user,
+    )
+    return jsonify(summary)
+
+
+@api_bp.post("/monitoring/cache-warm")
+@permission_required("manage:system")
+def api_warm_registry_cache():
+    svc = DatabaseOptimizerService(db.session)
+    return jsonify(svc.warm_registry_cache())

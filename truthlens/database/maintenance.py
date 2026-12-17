@@ -10,6 +10,7 @@ from sqlalchemy import create_engine, inspect, select, text
 from sqlalchemy.orm import Session
 
 from truthlens.admin.service import AdminService
+from truthlens.database.cache import registry_cache
 from truthlens.database.extensions import Base
 from truthlens.database.models import (
     BackupRecord,
@@ -70,6 +71,46 @@ class DatabaseOptimizerService:
             rows = self.session.execute(text(f"EXPLAIN QUERY PLAN {sql}")).all()
             plans.append({"query": name, "plan": [str(tuple(r)) for r in rows]})
         return plans
+
+    def apply_sqlite_runtime_pragmas(self) -> dict[str, Any]:
+        """Configure deterministic SQLite memory/cache runtime pragmas safely."""
+        dialect = self.session.get_bind().dialect.name
+        if dialect != "sqlite":
+            return {"dialect": dialect, "applied": False}
+        self.session.execute(text("PRAGMA temp_store = MEMORY"))
+        self.session.execute(text("PRAGMA cache_size = -16000"))
+        temp_store = self.session.execute(text("PRAGMA temp_store")).scalar()
+        cache_size = self.session.execute(text("PRAGMA cache_size")).scalar()
+        return {
+            "dialect": dialect,
+            "applied": True,
+            "temp_store": temp_store,
+            "cache_size": cache_size,
+        }
+
+    def warm_registry_cache(self) -> dict[str, Any]:
+        """Preload active trusted and blocked domain registries into TTL cache."""
+        bind_id = id(self.session.get_bind())
+        prefix = f"src:{bind_id}:"
+        trusted_rows = list(
+            self.session.scalars(
+                select(TrustedDomain).where(TrustedDomain.is_active.is_(True))
+            ).all()
+        )
+        blocked_rows = list(
+            self.session.scalars(
+                select(BlockedDomain).where(BlockedDomain.is_active.is_(True))
+            ).all()
+        )
+        for td in trusted_rows:
+            registry_cache.set(f"{prefix}trusted:{td.domain}", td.id)
+        for bd in blocked_rows:
+            registry_cache.set(f"{prefix}blocked:{bd.domain}", bd.id)
+        return {
+            "trusted_warmed": len(trusted_rows),
+            "blocked_warmed": len(blocked_rows),
+            "cache_stats": registry_cache.stats(),
+        }
 
 
 class BackupAutomationService:
