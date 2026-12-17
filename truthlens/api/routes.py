@@ -1,0 +1,301 @@
+"""Internal Python REST API Blueprint (/api/v1/...) for TruthLens."""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+from flask import Blueprint, current_app, jsonify, request
+from flask_login import current_user, login_required, login_user, logout_user
+
+from truthlens.analytics.service import AnalyticsService
+from truthlens.auth.service import AuthService
+from truthlens.database.extensions import db
+from truthlens.monitoring.error_tracker import PerformanceMonitorService
+from truthlens.monitoring.exceptions import ValidationError
+from truthlens.news.extractor import URLExtractor
+from truthlens.news.service import NewsService
+from truthlens.notifications.service import NotificationService
+from truthlens.security.rbac import permission_required
+from truthlens.sources.service import SourceRegistryService
+from truthlens.verification.engine import VerificationService
+
+api_bp = Blueprint("api", __name__, url_prefix="/api/v1")
+
+
+def _json_body() -> dict[str, Any]:
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        raise ValidationError("Request body must be valid JSON object.")
+    return data
+
+
+@api_bp.get("/health")
+def health_check():
+    """Lightweight service health endpoint."""
+    return jsonify({"status": "ok", "service": "TruthLens", "mode": "rule-based-zero-ai"})
+
+
+@api_bp.post("/auth/login")
+def api_login():
+    """Authenticate user session via JSON credentials."""
+    payload = _json_body()
+    user = AuthService().authenticate(
+        identifier=str(payload.get("identifier", "")),
+        password=str(payload.get("password", "")),
+        ip_address=request.remote_addr,
+    )
+    login_user(user)
+    return jsonify(
+        {
+            "id": user.id,
+            "username": user.username,
+            "role": user.role_name,
+        }
+    )
+
+
+@api_bp.post("/auth/logout")
+@login_required
+def api_logout():
+    """Terminate the current authenticated session."""
+    logout_user()
+    return jsonify({"status": "logged_out"})
+
+
+@api_bp.post("/verify/text")
+@permission_required("verify:news")
+def api_verify_text():
+    """Submit article text and return deterministic verification breakdown."""
+    payload = _json_body()
+    news_svc = NewsService()
+    verifier = VerificationService()
+
+    article = news_svc.submit_text_article(
+        title=str(payload.get("title", "")),
+        content=str(payload.get("content", "")),
+        source_url=payload.get("source_url"),
+        author=payload.get("author"),
+        category_id=payload.get("category_id"),
+        actor=current_user,
+        ip_address=request.remote_addr,
+    )
+    result = verifier.verify_article(
+        article,
+        actor=current_user,
+        trigger_reason="api_text",
+        ip_address=request.remote_addr,
+    )
+    return jsonify(
+        {
+            "article_id": article.id,
+            "verification_result_id": result.id,
+            "suspicion_score": result.suspicion_score,
+            "assessment": result.assessment,
+            "disclaimer": result.confidence_note,
+            "explanation": result.explanation,
+            "indicators": json.loads(result.indicators_json),
+            "rule_details": json.loads(result.rule_details_json),
+            "source_reliability": json.loads(result.source_reliability_json),
+        }
+    ), 201
+
+
+@api_bp.post("/verify/url")
+@permission_required("verify:news")
+def api_verify_url():
+    """Fetch a public URL safely (SSRF-guarded), extract content, and verify."""
+    payload = _json_body()
+    url = str(payload.get("url", "")).strip()
+    if not url:
+        raise ValidationError("'url' field is required.")
+
+    extractor = URLExtractor(
+        timeout_seconds=current_app.config["URL_FETCH_TIMEOUT_SECONDS"],
+        max_bytes=current_app.config["URL_FETCH_MAX_BYTES"],
+        max_redirects=current_app.config["URL_FETCH_MAX_REDIRECTS"],
+        allow_private_network=current_app.config["ALLOW_PRIVATE_NETWORK_FETCH"],
+    )
+    news_svc = NewsService(extractor=extractor)
+    verifier = VerificationService()
+
+    article = news_svc.submit_url_article(
+        url=url,
+        category_id=payload.get("category_id"),
+        actor=current_user,
+        ip_address=request.remote_addr,
+    )
+    result = verifier.verify_article(
+        article,
+        actor=current_user,
+        trigger_reason="api_url",
+        ip_address=request.remote_addr,
+    )
+    return jsonify(
+        {
+            "article_id": article.id,
+            "verification_result_id": result.id,
+            "title": article.title,
+            "source_domain": article.source_domain,
+            "suspicion_score": result.suspicion_score,
+            "assessment": result.assessment,
+            "disclaimer": result.confidence_note,
+            "indicators": json.loads(result.indicators_json),
+        }
+    ), 201
+
+
+@api_bp.get("/articles")
+@permission_required("view:history")
+def api_list_articles():
+    """Paginated list of submitted articles."""
+    page = request.args.get("page", default=1, type=int)
+    per_page = request.args.get("per_page", default=20, type=int)
+    search = request.args.get("q")
+    status = request.args.get("status")
+    pager = NewsService().list_articles(
+        search=search, moderation_status=status, page=page, per_page=per_page
+    )
+    return jsonify(
+        {
+            "page": pager.page,
+            "pages": pager.pages,
+            "total": pager.total,
+            "items": [
+                {
+                    "id": a.id,
+                    "title": a.title,
+                    "source_domain": a.source_domain,
+                    "submission_type": a.submission_type,
+                    "moderation_status": a.moderation_status,
+                    "word_count": a.word_count,
+                    "created_at": a.created_at.isoformat() if a.created_at else None,
+                }
+                for a in pager.items
+            ],
+        }
+    )
+
+
+@api_bp.get("/articles/<int:article_id>")
+@permission_required("view:history")
+def api_get_article(article_id: int):
+    """Retrieve a single article and its latest verification result."""
+    article = NewsService().get_article(article_id)
+    latest = article.verification_results[-1] if article.verification_results else None
+    return jsonify(
+        {
+            "id": article.id,
+            "title": article.title,
+            "content": article.content,
+            "source_url": article.source_url,
+            "source_domain": article.source_domain,
+            "author": article.author,
+            "moderation_status": article.moderation_status,
+            "latest_verification": (
+                {
+                    "id": latest.id,
+                    "suspicion_score": latest.suspicion_score,
+                    "assessment": latest.assessment,
+                    "indicators": json.loads(latest.indicators_json),
+                    "rule_details": json.loads(latest.rule_details_json),
+                }
+                if latest
+                else None
+            ),
+        }
+    )
+
+
+@api_bp.get("/analytics/summary")
+@permission_required("view:analytics")
+def api_analytics_summary():
+    """Return Chart.js-ready analytics summary."""
+    return jsonify(AnalyticsService(db.session).get_dashboard_summary())
+
+
+@api_bp.get("/sources/trusted")
+@permission_required("view:history")
+def api_trusted_sources():
+    pager = SourceRegistryService().list_trusted_domains(
+        search=request.args.get("q"),
+        page=request.args.get("page", default=1, type=int),
+    )
+    return jsonify(
+        {
+            "total": pager.total,
+            "items": [
+                {
+                    "id": d.id,
+                    "domain": d.domain,
+                    "organization_name": d.organization_name,
+                    "trust_weight": d.trust_weight,
+                    "is_active": d.is_active,
+                }
+                for d in pager.items
+            ],
+        }
+    )
+
+
+@api_bp.get("/sources/blocked")
+@permission_required("view:history")
+def api_blocked_sources():
+    pager = SourceRegistryService().list_blocked_domains(
+        search=request.args.get("q"),
+        page=request.args.get("page", default=1, type=int),
+    )
+    return jsonify(
+        {
+            "total": pager.total,
+            "items": [
+                {
+                    "id": d.id,
+                    "domain": d.domain,
+                    "reason": d.reason,
+                    "severity": d.severity,
+                    "is_active": d.is_active,
+                }
+                for d in pager.items
+            ],
+        }
+    )
+
+
+@api_bp.get("/notifications")
+@permission_required("view:history")
+def api_notifications():
+    svc = NotificationService()
+    pager = svc.list_for_user(
+        user_id=current_user.id,
+        unread_only=request.args.get("unread") == "1",
+    )
+    return jsonify(
+        {
+            "unread_count": svc.unread_count(current_user.id),
+            "items": [
+                {
+                    "id": n.id,
+                    "title": n.title,
+                    "message": n.message,
+                    "level": n.level,
+                    "is_read": n.is_read,
+                    "link_url": n.link_url,
+                }
+                for n in pager.items
+            ],
+        }
+    )
+
+
+@api_bp.post("/notifications/read-all")
+@permission_required("view:history")
+def api_notifications_read_all():
+    updated = NotificationService().mark_all_read(current_user.id)
+    return jsonify({"marked_read": updated})
+
+
+@api_bp.get("/monitoring/performance")
+@permission_required("view:audit")
+def api_performance_summary():
+    return jsonify(PerformanceMonitorService().get_summary())
