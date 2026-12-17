@@ -7,6 +7,7 @@ import uuid
 
 from flask import Flask, g, jsonify, render_template, request
 from flask_login import current_user
+from werkzeug.exceptions import HTTPException
 
 from truthlens.api.routes import api_bp
 from truthlens.config.settings import get_config
@@ -105,6 +106,31 @@ def create_app(config_name: str | None = None, *, init_db_tables: bool = False) 
                 message=exc.message,
             ),
             exc.status_code,
+        )
+
+    @app.errorhandler(HTTPException)
+    def _handle_http_exception(exc: HTTPException):
+        code = exc.code or 400
+        err_name = exc.name.lower().replace(" ", "_")
+        if request.path.startswith("/api/"):
+            return (
+                jsonify(
+                    {
+                        "error": err_name,
+                        "message": exc.description,
+                        "status_code": code,
+                    }
+                ),
+                code,
+            )
+        return (
+            render_template(
+                "errors/error.html",
+                status_code=code,
+                error_code=err_name,
+                message=exc.description,
+            ),
+            code,
         )
 
     @app.errorhandler(Exception)
