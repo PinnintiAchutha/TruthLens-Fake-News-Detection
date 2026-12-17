@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Reports &amp; Exports – TruthLens{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+  <div>
+    <h3 class="fw-bold mb-0">Verification Reports &amp; CSV Exports</h3>
+    <p class="text-muted small mb-0">Generate ReportLab PDF briefs from any result page or export verification logs to CSV.</p>
+  </div>
+  <form method="post" action="{{ url_for('web.generate_csv_report') }}" class="d-flex gap-2">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <select name="assessment" class="form-select form-select-sm">
+      <option value="">All Assessments</option>
+      <option value="Low suspicion">Low suspicion</option>
+      <option value="Medium suspicion">Medium suspicion</option>
+      <option value="High suspicion">High suspicion</option>
+      <option value="Insufficient evidence">Insufficient evidence</option>
+    </select>
+    <button type="submit" class="btn btn-primary btn-sm">Export CSV</button>
+  </form>
+</div>
+
+<div class="tl-card p-3">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr><th>#</th><th>Title</th><th>Format</th><th>Size</th><th>Created</th><th></th></tr>
+      </thead>
+      <tbody>
+        {% for r in pager.items %}
+        <tr>
+          <td>{{ r.id }}</td>
+          <td class="fw-medium">{{ r.title }}</td>
+          <td><span class="badge bg-dark text-uppercase">{{ r.report_format }}</span></td>
+          <td class="small">{{ r.file_size_bytes }} B</td>
+          <td class="small text-muted">{{ r.created_at.strftime('%Y-%m-%d %H:%M') if r.created_at else '' }}</td>
+          <td class="text-end">
+            <a href="{{ url_for('web.download_report', report_id=r.id) }}" class="btn btn-outline-primary btn-sm">Download</a>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" class="text-center text-muted py-4">No reports generated yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

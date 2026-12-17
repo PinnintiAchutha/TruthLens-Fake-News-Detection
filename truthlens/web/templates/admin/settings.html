@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}System Settings – TruthLens{% endblock %}
+{% block content %}
+<h3 class="fw-bold mb-4">System Configuration &amp; Verification Rules</h3>
+
+<div class="tl-card p-3 mb-4">
+  <h6 class="fw-bold mb-3">Runtime Settings</h6>
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead class="table-light"><tr><th>Key</th><th>Description</th><th>Value</th><th></th></tr></thead>
+      <tbody>
+        {% for s in settings %}
+        <tr>
+          <td class="fw-semibold small"><code>{{ s.setting_key }}</code></td>
+          <td class="small text-muted">{{ s.description }}</td>
+          <td>
+            <form method="post" class="d-flex gap-2">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="setting_key" value="{{ s.setting_key }}">
+              <input type="text" name="setting_value" value="{{ s.setting_value }}" class="form-control form-control-sm" style="width: 150px;">
+              <button class="btn btn-outline-primary btn-sm" type="submit">Update</button>
+            </form>
+          </td>
+          <td></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="tl-card p-3">
+  <h6 class="fw-bold mb-3">Configurable Verification Rules ({{ rules|length }})</h6>
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead class="table-light">
+        <tr><th>Rule</th><th>Weight</th><th>Max Impact</th><th>Threshold</th><th>Enabled</th><th></th></tr>
+      </thead>
+      <tbody>
+        {% for r in rules %}
+        <tr>
+          <td>
+            <div class="fw-semibold small">{{ r.name }}</div>
+            <div class="text-muted small">{{ r.rule_code }}</div>
+          </td>
+          <td colspan="5">
+            <form method="post" class="row g-2 align-items-center">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="rule_id" value="{{ r.id }}">
+              <div class="col-3"><input type="number" step="0.5" name="weight" value="{{ r.weight }}" class="form-control form-control-sm"></div>
+              <div class="col-3"><input type="number" step="0.5" name="max_impact" value="{{ r.max_impact }}" class="form-control form-control-sm"></div>
+              <div class="col-3"><input type="number" step="0.05" name="threshold_value" value="{{ r.threshold_value }}" class="form-control form-control-sm"></div>
+              <div class="col-1 form-check"><input type="checkbox" name="is_enabled" class="form-check-input" {% if r.is_enabled %}checked{% endif %}></div>
+              <div class="col-2"><button class="btn btn-outline-dark btn-sm w-100" type="submit">Save</button></div>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

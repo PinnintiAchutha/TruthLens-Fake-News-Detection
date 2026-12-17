@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}User Management – TruthLens{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h3 class="fw-bold mb-0">User &amp; Role Management</h3>
+  <form class="d-flex gap-2" method="get">
+    <input type="text" name="q" value="{{ search }}" class="form-control form-control-sm" placeholder="Search user...">
+    <button class="btn btn-outline-primary btn-sm" type="submit">Search</button>
+  </form>
+</div>
+
+<div class="tl-card p-3">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr><th>Username</th><th>Full Name</th><th>Email</th><th>Role</th><th>Status</th><th class="text-end">Actions</th></tr>
+      </thead>
+      <tbody>
+        {% for u in pager.items %}
+        <tr>
+          <td class="fw-semibold">{{ u.username }}</td>
+          <td>{{ u.full_name }}</td>
+          <td class="small">{{ u.email }}</td>
+          <td>
+            <form method="post" action="{{ url_for('web.update_user_role', user_id=u.id) }}" class="d-flex gap-1">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <select name="role_name" class="form-select form-select-sm" style="width: 130px;">
+                {% for r in roles %}
+                <option value="{{ r.name }}" {% if u.role_name == r.name %}selected{% endif %}>{{ r.name }}</option>
+                {% endfor %}
+              </select>
+              <button class="btn btn-outline-primary btn-sm" type="submit">Save</button>
+            </form>
+          </td>
+          <td>
+            <span class="badge {% if u.is_active_account %}bg-success{% else %}bg-secondary{% endif %}">
+              {{ 'Active' if u.is_active_account else 'Disabled' }}
+            </span>
+          </td>
+          <td class="text-end">
+            <form method="post" action="{{ url_for('web.toggle_user_active', user_id=u.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="btn btn-outline-warning btn-sm" type="submit">
+                {{ 'Deactivate' if u.is_active_account else 'Activate' }}
+              </button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

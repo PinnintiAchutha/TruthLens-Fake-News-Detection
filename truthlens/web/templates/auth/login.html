@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Sign In – TruthLens{% endblock %}
+{% block content %}
+<div class="row justify-content-center align-items-center" style="min-height: 82vh;">
+  <div class="col-md-5 col-lg-4">
+    <div class="tl-card p-4">
+      <div class="text-center mb-4">
+        <i class="bi bi-shield-check fs-1 text-primary"></i>
+        <h3 class="fw-bold mt-2">TruthLens</h3>
+        <p class="text-muted small mb-0">Rule-Based Fake News Detection &amp; Verification</p>
+      </div>
+      <form method="post">
+        {{ form.hidden_tag() }}
+        <div class="mb-3">
+          {{ form.identifier.label(class="form-label") }}
+          {{ form.identifier(class="form-control", placeholder="username or email") }}
+        </div>
+        <div class="mb-3">
+          {{ form.password.label(class="form-label") }}
+          {{ form.password(class="form-control", placeholder="••••••••") }}
+        </div>
+        <div class="form-check mb-3">
+          {{ form.remember_me(class="form-check-input") }}
+          {{ form.remember_me.label(class="form-check-label") }}
+        </div>
+        {{ form.submit(class="btn btn-primary w-100") }}
+      </form>
+      <div class="text-center mt-3 small">
+        Need an analyst account? <a href="{{ url_for('web.register') }}">Register</a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

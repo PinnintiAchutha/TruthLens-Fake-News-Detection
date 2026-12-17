@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}News History – TruthLens{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h3 class="fw-bold mb-0">News Verification History</h3>
+  <span class="text-muted small">{{ pager.total }} total articles</span>
+</div>
+
+<form class="tl-card p-3 mb-3 row g-2 align-items-center" method="get">
+  <div class="col-md-6">
+    <input type="text" name="q" value="{{ search }}" class="form-control form-control-sm" placeholder="Search headline, domain, or text...">
+  </div>
+  <div class="col-md-4">
+    <select name="status" class="form-select form-select-sm">
+      <option value="">All Moderation Statuses</option>
+      {% for st in ['pending_review', 'approved', 'flagged', 'rejected'] %}
+      <option value="{{ st }}" {% if mod_status == st %}selected{% endif %}>{{ st }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="col-md-2 d-grid">
+    <button class="btn btn-primary btn-sm" type="submit">Filter</button>
+  </div>
+</form>
+
+<div class="tl-card p-3">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle">
+      <thead class="table-light">
+        <tr>
+          <th>#</th>
+          <th>Headline</th>
+          <th>Domain</th>
+          <th>Type</th>
+          <th>Latest Assessment</th>
+          <th>Status</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for art in pager.items %}
+        {% set latest = art.verification_results[-1] if art.verification_results else None %}
+        <tr>
+          <td>{{ art.id }}</td>
+          <td class="fw-medium">{{ art.title[:75] }}</td>
+          <td class="small text-muted">{{ art.source_domain or 'Text' }}</td>
+          <td class="small">{{ art.submission_type }}</td>
+          <td>
+            {% if latest %}
+            <span class="badge {% if 'Low' in latest.assessment %}badge-assessment-low{% elif 'Medium' in latest.assessment %}badge-assessment-medium{% elif 'High' in latest.assessment %}badge-assessment-high{% else %}badge-assessment-insufficient{% endif %}">
+              {{ latest.assessment }} ({{ "%.1f"|format(latest.suspicion_score) }})
+            </span>
+            {% else %}
+            <span class="text-muted small">Pending</span>
+            {% endif %}
+          </td>
+          <td class="small">{{ art.moderation_status }}</td>
+          <td class="text-end">
+            <a href="{{ url_for('web.verification_result', article_id=art.id) }}" class="btn btn-outline-primary btn-sm">View</a>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="text-center text-muted py-4">No matching articles found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <nav class="d-flex justify-content-between align-items-center mt-2">
+    <span class="small text-muted">Page {{ pager.page }} of {{ pager.pages }}</span>
+    <div class="btn-group btn-group-sm">
+      <a class="btn btn-outline-secondary {% if not pager.has_prev %}disabled{% endif %}" href="?page={{ pager.page - 1 }}&q={{ search }}&status={{ mod_status }}">Prev</a>
+      <a class="btn btn-outline-secondary {% if not pager.has_next %}disabled{% endif %}" href="?page={{ pager.page + 1 }}&q={{ search }}&status={{ mod_status }}">Next</a>
+    </div>
+  </nav>
+</div>
+{% endblock %}

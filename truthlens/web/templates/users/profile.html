@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}User Profile – TruthLens{% endblock %}
+{% block content %}
+<h3 class="fw-bold mb-4">Profile, Security &amp; Notifications</h3>
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-6">
+    <div class="tl-card p-3 h-100">
+      <h6 class="fw-bold mb-3">Account Details ({{ current_user.role_name|upper }})</h6>
+      <form method="post">
+        {{ profile_form.hidden_tag() }}
+        <div class="mb-2">
+          {{ profile_form.full_name.label(class="form-label small") }}
+          {{ profile_form.full_name(class="form-control form-control-sm") }}
+        </div>
+        <div class="mb-3">
+          {{ profile_form.email.label(class="form-label small") }}
+          {{ profile_form.email(class="form-control form-control-sm") }}
+        </div>
+        {{ profile_form.submit(class="btn btn-primary btn-sm") }}
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="tl-card p-3 h-100">
+      <h6 class="fw-bold mb-3">Change Password</h6>
+      <form method="post">
+        {{ pw_form.hidden_tag() }}
+        <div class="mb-2">
+          {{ pw_form.current_password.label(class="form-label small") }}
+          {{ pw_form.current_password(class="form-control form-control-sm") }}
+        </div>
+        <div class="mb-2">
+          {{ pw_form.new_password.label(class="form-label small") }}
+          {{ pw_form.new_password(class="form-control form-control-sm") }}
+        </div>
+        <div class="mb-3">
+          {{ pw_form.confirm_password.label(class="form-label small") }}
+          {{ pw_form.confirm_password(class="form-control form-control-sm") }}
+        </div>
+        {{ pw_form.submit(class="btn btn-outline-dark btn-sm") }}
+      </form>
+    </div>
+  </div>
+</div>
+
+<div class="tl-card p-3">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h6 class="fw-bold mb-0">Notifications</h6>
+    <form method="post" action="{{ url_for('web.mark_all_notifications_read') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-outline-secondary btn-sm" type="submit">Mark All Read</button>
+    </form>
+  </div>
+  <ul class="list-group list-group-flush small">
+    {% for n in notifications %}
+    <li class="list-group-item px-0 d-flex justify-content-between align-items-start">
+      <div>
+        <div class="fw-semibold">{{ n.title }} {% if not n.is_read %}<span class="badge bg-primary">New</span>{% endif %}</div>
+        <div class="text-muted">{{ n.message }}</div>
+      </div>
+      {% if n.link_url %}
+      <a href="{{ n.link_url }}" class="btn btn-link btn-sm">Open</a>
+      {% endif %}
+    </li>
+    {% else %}
+    <li class="list-group-item px-0 text-muted">No notifications.</li>
+    {% endfor %}
+  </ul>
+</div>
+{% endblock %}

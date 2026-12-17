@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% block title %}Source Management – TruthLens{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+  <div>
+    <h3 class="fw-bold mb-0">Source &amp; Domain Reputation Registry</h3>
+    <p class="text-muted small mb-0">Trusted whitelists, blocked blacklists, publisher reliability scores, and categories.</p>
+  </div>
+  <form class="d-flex gap-2" method="get">
+    <input type="text" name="q" value="{{ search }}" class="form-control form-control-sm" placeholder="Filter domains...">
+    <button class="btn btn-outline-primary btn-sm" type="submit">Search</button>
+  </form>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-6">
+    <div class="tl-card p-3 h-100">
+      <h6 class="fw-bold text-success mb-3">Trusted Domains ({{ trusted|length }})</h6>
+      {% if current_user.has_permission('manage:sources') %}
+      <form method="post" class="row g-2 mb-3">
+        {{ trusted_form.hidden_tag() }}
+        <div class="col-md-5">{{ trusted_form.domain(class="form-control form-control-sm", placeholder="domain.com") }}</div>
+        <div class="col-md-5">{{ trusted_form.organization_name(class="form-control form-control-sm", placeholder="Organization") }}</div>
+        <div class="col-md-2 d-grid">{{ trusted_form.submit(class="btn btn-success btn-sm") }}</div>
+      </form>
+      {% endif %}
+      <div class="table-responsive" style="max-height: 280px;">
+        <table class="table table-sm align-middle mb-0">
+          <thead><tr><th>Domain</th><th>Organization</th><th>Weight</th><th></th></tr></thead>
+          <tbody>
+            {% for d in trusted %}
+            <tr>
+              <td class="fw-semibold small">{{ d.domain }}</td>
+              <td class="small">{{ d.organization_name }}</td>
+              <td class="small">-{{ d.trust_weight }}</td>
+              <td class="text-end">
+                {% if current_user.has_permission('manage:sources') %}
+                <form method="post" action="{{ url_for('web.delete_trusted_domain', domain_id=d.id) }}" class="d-inline">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button class="btn btn-link text-danger btn-sm p-0" type="submit">Remove</button>
+                </form>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="tl-card p-3 h-100">
+      <h6 class="fw-bold text-danger mb-3">Blocked Domains ({{ blocked|length }})</h6>
+      {% if current_user.has_permission('manage:sources') %}
+      <form method="post" class="row g-2 mb-3">
+        {{ blocked_form.hidden_tag() }}
+        <div class="col-md-4">{{ blocked_form.domain(class="form-control form-control-sm", placeholder="hoax.example") }}</div>
+        <div class="col-md-5">{{ blocked_form.reason(class="form-control form-control-sm", placeholder="Reason") }}</div>
+        <div class="col-md-3 d-grid">{{ blocked_form.submit(class="btn btn-danger btn-sm") }}</div>
+      </form>
+      {% endif %}
+      <div class="table-responsive" style="max-height: 280px;">
+        <table class="table table-sm align-middle mb-0">
+          <thead><tr><th>Domain</th><th>Severity</th><th>Reason</th><th></th></tr></thead>
+          <tbody>
+            {% for d in blocked %}
+            <tr>
+              <td class="fw-semibold small">{{ d.domain }}</td>
+              <td><span class="badge bg-danger">{{ d.severity }}</span></td>
+              <td class="small">{{ d.reason[:55] }}</td>
+              <td class="text-end">
+                {% if current_user.has_permission('manage:sources') %}
+                <form method="post" action="{{ url_for('web.delete_blocked_domain', domain_id=d.id) }}" class="d-inline">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button class="btn btn-link text-danger btn-sm p-0" type="submit">Remove</button>
+                </form>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="tl-card p-3">
+      <h6 class="fw-bold mb-3">Registered News Publishers</h6>
+      {% if current_user.has_permission('manage:sources') %}
+      <form method="post" class="row g-2 mb-3">
+        {{ publisher_form.hidden_tag() }}
+        <div class="col-md-3">{{ publisher_form.name(class="form-control form-control-sm", placeholder="Publisher") }}</div>
+        <div class="col-md-3">{{ publisher_form.domain(class="form-control form-control-sm", placeholder="domain.com") }}</div>
+        <div class="col-md-3">{{ publisher_form.editorial_tier(class="form-select form-select-sm") }}</div>
+        <div class="col-md-2">{{ publisher_form.reliability_score(class="form-control form-control-sm", placeholder="Score") }}</div>
+        <div class="col-md-1 d-grid">{{ publisher_form.submit(class="btn btn-primary btn-sm") }}</div>
+      </form>
+      {% endif %}
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+          <thead><tr><th>Publisher</th><th>Domain</th><th>Tier</th><th>Reliability</th></tr></thead>
+          <tbody>
+            {% for p in publishers %}
+            <tr>
+              <td class="fw-semibold small">{{ p.name }}</td>
+              <td class="small">{{ p.domain }}</td>
+              <td class="small text-muted">{{ p.editorial_tier }}</td>
+              <td class="small fw-bold">{{ p.reliability_score }}/100</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="tl-card p-3">
+      <h6 class="fw-bold mb-3">News Categories ({{ categories|length }})</h6>
+      {% if current_user.has_permission('manage:sources') %}
+      <form method="post" class="row g-2 mb-3">
+        {{ category_form.hidden_tag() }}
+        <div class="col-8">{{ category_form.name(class="form-control form-control-sm", placeholder="New category") }}</div>
+        <div class="col-4 d-grid">{{ category_form.submit(class="btn btn-outline-primary btn-sm") }}</div>
+      </form>
+      {% endif %}
+      <ul class="list-group list-group-flush small">
+        {% for c in categories %}
+        <li class="list-group-item px-0 d-flex justify-content-between">
+          <span class="fw-medium">{{ c.name }}</span>
+          <span class="text-muted">{{ c.slug }}</span>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}

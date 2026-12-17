@@ -1,0 +1,119 @@
+:root {
+  --tl-sidebar-width: 260px;
+  --tl-bg: #f4f6fa;
+  --tl-sidebar-bg: #0f172a;
+  --tl-sidebar-accent: #1e293b;
+  --tl-primary: #2563eb;
+  --tl-border: #e2e8f0;
+}
+
+body {
+  background-color: var(--tl-bg);
+  font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  color: #0f172a;
+}
+
+.tl-shell {
+  display: flex;
+  min-height: 100vh;
+}
+
+.tl-sidebar {
+  width: var(--tl-sidebar-width);
+  background: var(--tl-sidebar-bg);
+  color: #e2e8f0;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  transition: margin-left 0.2s ease;
+}
+
+.tl-sidebar .tl-brand {
+  padding: 1.25rem 1.25rem 0.75rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.tl-sidebar .nav-link {
+  color: #cbd5e1;
+  border-radius: 0.5rem;
+  margin: 0.15rem 0.75rem;
+  padding: 0.55rem 0.85rem;
+  font-size: 0.9rem;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.tl-sidebar .nav-link:hover,
+.tl-sidebar .nav-link.active {
+  background-color: var(--tl-sidebar-accent);
+  color: #ffffff;
+}
+
+.tl-sidebar .tl-section-label {
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #64748b;
+  padding: 0.85rem 1.25rem 0.25rem;
+}
+
+.tl-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.tl-topbar {
+  background: #ffffff;
+  border-bottom: 1px solid var(--tl-border);
+  padding: 0.75rem 1.5rem;
+}
+
+.tl-card {
+  border: 1px solid var(--tl-border);
+  border-radius: 0.75rem;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  background: #ffffff;
+}
+
+.tl-kpi-value {
+  font-size: 1.65rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.badge-assessment-low {
+  background-color: #dcfce7;
+  color: #166534;
+}
+
+.badge-assessment-medium {
+  background-color: #fef3c7;
+  color: #92400e;
+}
+
+.badge-assessment-high {
+  background-color: #fee2e2;
+  color: #991b1b;
+}
+
+.badge-assessment-insufficient {
+  background-color: #e2e8f0;
+  color: #334155;
+}
+
+@media (max-width: 991.98px) {
+  .tl-sidebar {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 1045;
+    margin-left: calc(var(--tl-sidebar-width) * -1);
+  }
+  .tl-sidebar.show {
+    margin-left: 0;
+  }
+}

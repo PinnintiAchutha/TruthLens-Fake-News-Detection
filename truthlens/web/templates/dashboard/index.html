@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% block title %}Dashboard – TruthLens{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+  <div>
+    <h2 class="fw-bold mb-1">Verification Command Center</h2>
+    <p class="text-muted mb-0 small">Deterministic rule-based analysis summary across all submitted news items.</p>
+  </div>
+  {% if current_user.has_permission('verify:news') %}
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('web.verify_text') }}" class="btn btn-primary btn-sm">
+      <i class="bi bi-file-earmark-text"></i> Verify Article Text
+    </a>
+    <a href="{{ url_for('web.verify_url') }}" class="btn btn-outline-primary btn-sm">
+      <i class="bi bi-link-45deg"></i> Verify News URL
+    </a>
+  </div>
+  {% endif %}
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-sm-6 col-xl-3">
+    <div class="tl-card p-3">
+      <div class="text-muted small">Submitted Articles</div>
+      <div class="tl-kpi-value text-primary">{{ summary.kpis.total_articles }}</div>
+      <div class="small text-secondary">{{ summary.kpis.flagged_articles }} flagged for review</div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="tl-card p-3">
+      <div class="text-muted small">Avg Suspicion Score</div>
+      <div class="tl-kpi-value">{{ summary.kpis.avg_suspicion_score }}</div>
+      <div class="small text-secondary">Median: {{ summary.kpis.median_suspicion_score }} / 100</div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="tl-card p-3">
+      <div class="text-muted small">Domain Registries</div>
+      <div class="tl-kpi-value">{{ summary.kpis.trusted_domains }} / {{ summary.kpis.blocked_domains }}</div>
+      <div class="small text-secondary">Trusted / Blocked domains</div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="tl-card p-3">
+      <div class="text-muted small">Active Rules &amp; Keywords</div>
+      <div class="tl-kpi-value">{{ summary.kpis.active_keywords }}</div>
+      <div class="small text-secondary">{{ summary.kpis.duplicate_pairs }} duplicate matches</div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-7">
+    <div class="tl-card p-3 h-100">
+      <h6 class="fw-bold mb-3">Daily Verification Volume &amp; Average Score</h6>
+      <canvas id="trendChart" height="120"></canvas>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="tl-card p-3 h-100">
+      <h6 class="fw-bold mb-3">Assessment Distribution</h6>
+      <canvas id="assessmentChart" height="160"></canvas>
+    </div>
+  </div>
+</div>
+
+<div class="tl-card p-3">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h6 class="fw-bold mb-0">Recent Verifications</h6>
+    <a href="{{ url_for('web.news_history') }}" class="btn btn-link btn-sm">View All</a>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Article</th>
+          <th>Domain</th>
+          <th>Score</th>
+          <th>Assessment</th>
+          <th>Status</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for res in recent_results %}
+        <tr>
+          <td class="fw-medium">{{ res.article.title[:75] }}</td>
+          <td class="text-muted small">{{ res.article.source_domain or 'Text' }}</td>
+          <td><span class="fw-bold">{{ "%.1f"|format(res.suspicion_score) }}</span></td>
+          <td>
+            <span class="badge {% if 'Low' in res.assessment %}badge-assessment-low{% elif 'Medium' in res.assessment %}badge-assessment-medium{% elif 'High' in res.assessment %}badge-assessment-high{% else %}badge-assessment-insufficient{% endif %}">
+              {{ res.assessment }}
+            </span>
+          </td>
+          <td class="small">{{ res.article.moderation_status }}</td>
+          <td class="text-end">
+            <a href="{{ url_for('web.verification_result', article_id=res.article.id) }}" class="btn btn-outline-secondary btn-sm">Inspect</a>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" class="text-center text-muted py-4">No articles verified yet. Submit text or a URL to begin.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script id="tlChartData" type="application/json">{{ summary|tojson }}</script>
+{% endblock %}

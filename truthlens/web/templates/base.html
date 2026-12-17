@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}TruthLens – Rule-Based News Verification{% endblock %}</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="{{ url_for('static', filename='css/truthlens.css') }}" rel="stylesheet">
+</head>
+<body>
+  <div class="tl-shell">
+    {% if current_user.is_authenticated %}
+    <aside id="tlSidebar" class="tl-sidebar">
+      <div class="tl-brand">
+        <div class="d-flex align-items-center gap-2">
+          <i class="bi bi-shield-check fs-4 text-primary"></i>
+          <div>
+            <div class="fw-bold text-white">TruthLens</div>
+            <div class="small text-secondary">Zero-AI Rule Engine</div>
+          </div>
+        </div>
+      </div>
+
+      <nav class="nav flex-column py-2 flex-grow-1">
+        <div class="tl-section-label">Verification</div>
+        <a class="nav-link {% if request.endpoint == 'web.dashboard' %}active{% endif %}" href="{{ url_for('web.dashboard') }}">
+          <i class="bi bi-speedometer2"></i> Dashboard
+        </a>
+        {% if current_user.has_permission('verify:news') %}
+        <a class="nav-link {% if request.endpoint == 'web.verify_text' %}active{% endif %}" href="{{ url_for('web.verify_text') }}">
+          <i class="bi bi-file-earmark-text"></i> Verify News Text
+        </a>
+        <a class="nav-link {% if request.endpoint == 'web.verify_url' %}active{% endif %}" href="{{ url_for('web.verify_url') }}">
+          <i class="bi bi-link-45deg"></i> Verify News URL
+        </a>
+        {% endif %}
+        <a class="nav-link {% if request.endpoint in ['web.news_history', 'web.verification_result'] %}active{% endif %}" href="{{ url_for('web.news_history') }}">
+          <i class="bi bi-clock-history"></i> News History
+        </a>
+
+        <div class="tl-section-label">Intelligence &amp; Registries</div>
+        <a class="nav-link {% if request.endpoint == 'web.source_management' %}active{% endif %}" href="{{ url_for('web.source_management') }}">
+          <i class="bi bi-globe2"></i> Source Management
+        </a>
+        <a class="nav-link {% if request.endpoint == 'web.keyword_management' %}active{% endif %}" href="{{ url_for('web.keyword_management') }}">
+          <i class="bi bi-tags"></i> Keyword Management
+        </a>
+        {% if current_user.has_permission('view:analytics') %}
+        <a class="nav-link {% if request.endpoint == 'web.analytics_page' %}active{% endif %}" href="{{ url_for('web.analytics_page') }}">
+          <i class="bi bi-graph-up"></i> Analytics
+        </a>
+        {% endif %}
+        {% if current_user.has_permission('export:reports') %}
+        <a class="nav-link {% if request.endpoint == 'web.reports_page' %}active{% endif %}" href="{{ url_for('web.reports_page') }}">
+          <i class="bi bi-file-earmark-pdf"></i> Reports &amp; Exports
+        </a>
+        {% endif %}
+
+        {% if current_user.has_permission('manage:system') or current_user.has_permission('manage:users') or current_user.has_permission('view:audit') %}
+        <div class="tl-section-label">Administration</div>
+        {% if current_user.has_permission('manage:system') %}
+        <a class="nav-link {% if request.endpoint == 'web.admin_dashboard' %}active{% endif %}" href="{{ url_for('web.admin_dashboard') }}">
+          <i class="bi bi-sliders"></i> Admin Dashboard
+        </a>
+        <a class="nav-link {% if request.endpoint == 'web.settings_page' %}active{% endif %}" href="{{ url_for('web.settings_page') }}">
+          <i class="bi bi-gear"></i> System Settings
+        </a>
+        {% endif %}
+        {% if current_user.has_permission('manage:users') %}
+        <a class="nav-link {% if request.endpoint == 'web.user_management' %}active{% endif %}" href="{{ url_for('web.user_management') }}">
+          <i class="bi bi-people"></i> User Management
+        </a>
+        {% endif %}
+        {% if current_user.has_permission('view:audit') %}
+        <a class="nav-link {% if request.endpoint == 'web.audit_logs' %}active{% endif %}" href="{{ url_for('web.audit_logs') }}">
+          <i class="bi bi-journal-check"></i> Audit Logs
+        </a>
+        {% endif %}
+        {% endif %}
+      </nav>
+
+      <div class="p-3 border-top border-secondary border-opacity-25 small">
+        <div class="text-white fw-semibold">{{ current_user.full_name or current_user.username }}</div>
+        <div class="text-secondary text-uppercase">{{ current_user.role_name }}</div>
+      </div>
+    </aside>
+    {% endif %}
+
+    <div class="tl-main">
+      {% if current_user.is_authenticated %}
+      <header class="tl-topbar d-flex align-items-center justify-content-between">
+        <div class="d-flex align-items-center gap-2">
+          <button id="sidebarToggle" class="btn btn-outline-secondary btn-sm d-lg-none" type="button">
+            <i class="bi bi-list"></i>
+          </button>
+          <span class="fw-semibold text-secondary small d-none d-sm-inline">
+            Deterministic Rule-Based Verification Platform (No AI / No ML)
+          </span>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+          <a href="{{ url_for('web.profile_page') }}" class="btn btn-outline-secondary btn-sm position-relative">
+            <i class="bi bi-bell"></i>
+            {% if unread_notification_count > 0 %}
+            <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">
+              {{ unread_notification_count }}
+            </span>
+            {% endif %}
+          </a>
+          <a href="{{ url_for('web.profile_page') }}" class="btn btn-outline-primary btn-sm">
+            <i class="bi bi-person-circle"></i> Profile
+          </a>
+          <form method="post" action="{{ url_for('web.logout') }}" class="d-inline">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-outline-danger btn-sm">
+              <i class="bi bi-box-arrow-right"></i> Sign Out
+            </button>
+          </form>
+        </div>
+      </header>
+      {% endif %}
+
+      <main class="container-fluid p-4 flex-grow-1">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            {% for category, msg in messages %}
+              <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+                {{ msg }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+              </div>
+            {% endfor %}
+          {% endif %}
+        {% endwith %}
+
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <script src="{{ url_for('static', filename='js/truthlens.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

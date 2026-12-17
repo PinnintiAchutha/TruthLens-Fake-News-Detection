@@ -5,7 +5,7 @@ from __future__ import annotations
 import time
 import uuid
 
-from flask import Flask, g, jsonify, request
+from flask import Flask, g, jsonify, render_template, request
 from flask_login import current_user
 
 from truthlens.api.routes import api_bp
@@ -16,6 +16,7 @@ from truthlens.monitoring.error_tracker import ErrorTrackerService, PerformanceM
 from truthlens.monitoring.exceptions import TruthLensError
 from truthlens.monitoring.logger import configure_logging
 from truthlens.security.rate_limiter import rate_limiter
+from truthlens.web.routes import web_bp
 
 
 def create_app(config_name: str | None = None, *, init_db_tables: bool = False) -> Flask:
@@ -61,6 +62,7 @@ def create_app(config_name: str | None = None, *, init_db_tables: bool = False) 
     # Exempt stateless JSON API endpoints from CSRF while enforcing strict CSRF on HTML forms
     csrf.exempt(api_bp)
     app.register_blueprint(api_bp)
+    app.register_blueprint(web_bp)
 
     @app.before_request
     def _before_request() -> None:
@@ -96,7 +98,12 @@ def create_app(config_name: str | None = None, *, init_db_tables: bool = False) 
         if request.path.startswith("/api/"):
             return jsonify(exc.to_dict()), exc.status_code
         return (
-            jsonify(exc.to_dict()),
+            render_template(
+                "errors/error.html",
+                status_code=exc.status_code,
+                error_code=exc.error_code,
+                message=exc.message,
+            ),
             exc.status_code,
         )
 
@@ -115,13 +122,23 @@ def create_app(config_name: str | None = None, *, init_db_tables: bool = False) 
             )
         except Exception:  # noqa: BLE001
             db.session.rollback()
+        if request.path.startswith("/api/"):
+            return (
+                jsonify(
+                    {
+                        "error": "internal_error",
+                        "message": "An unexpected server error occurred.",
+                        "status_code": 500,
+                    }
+                ),
+                500,
+            )
         return (
-            jsonify(
-                {
-                    "error": "internal_error",
-                    "message": "An unexpected server error occurred.",
-                    "status_code": 500,
-                }
+            render_template(
+                "errors/error.html",
+                status_code=500,
+                error_code="internal_error",
+                message="An unexpected server error occurred.",
             ),
             500,
         )
