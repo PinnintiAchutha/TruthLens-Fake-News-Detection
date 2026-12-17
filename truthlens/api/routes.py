@@ -17,6 +17,7 @@ from truthlens.news.extractor import URLExtractor
 from truthlens.news.service import NewsService
 from truthlens.notifications.service import NotificationService
 from truthlens.security.rbac import permission_required
+from truthlens.sources.intelligence import SourceIntelligenceService
 from truthlens.sources.service import SourceRegistryService
 from truthlens.verification.engine import VerificationService
 
@@ -257,6 +258,37 @@ def api_blocked_sources():
                     "is_active": d.is_active,
                 }
                 for d in pager.items
+            ],
+        }
+    )
+
+
+@api_bp.get("/sources/intelligence/<path:domain>")
+@permission_required("view:history")
+def api_source_intelligence_profile(domain: str):
+    return jsonify(SourceIntelligenceService().get_domain_profile(domain))
+
+
+@api_bp.get("/sources/history")
+@permission_required("view:history")
+def api_source_change_history():
+    pager = SourceIntelligenceService().list_source_changes(
+        domain=request.args.get("domain"),
+        page=request.args.get("page", default=1, type=int),
+    )
+    return jsonify(
+        {
+            "total": pager.total,
+            "items": [
+                {
+                    "entity_type": c.entity_type,
+                    "domain": c.domain,
+                    "field_changed": c.field_changed,
+                    "old_value": c.old_value,
+                    "new_value": c.new_value,
+                    "reason": c.reason,
+                }
+                for c in pager.items
             ],
         }
     )

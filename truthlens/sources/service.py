@@ -11,6 +11,7 @@ from truthlens.database.models import (
     BlockedDomain,
     NewsCategory,
     NewsSource,
+    SourceChangeHistory,
     SuspiciousKeyword,
     TrustedDomain,
     User,
@@ -276,6 +277,8 @@ class SourceRegistryService:
             )
             self.source_repo.add(source)
         else:
+            old_score = source.reliability_score
+            old_tier = source.editorial_tier
             source.name = sanitize_plain_text(name, max_length=140) or source.name
             source.country = sanitize_plain_text(country, max_length=64) or source.country
             source.editorial_tier = (
@@ -285,6 +288,32 @@ class SourceRegistryService:
             source.has_editorial_policy = has_editorial_policy
             source.has_contact_info = has_contact_info
             source.notes = sanitize_plain_text(notes, max_length=2000)
+            if old_score != source.reliability_score:
+                self.source_repo.session.add(
+                    SourceChangeHistory(
+                        entity_type="news_source",
+                        entity_id=source.id,
+                        domain=clean_domain,
+                        field_changed="reliability_score",
+                        old_value=str(old_score),
+                        new_value=str(source.reliability_score),
+                        reason="Publisher upsert",
+                        changed_by_id=actor.id if actor else None,
+                    )
+                )
+            if old_tier != source.editorial_tier:
+                self.source_repo.session.add(
+                    SourceChangeHistory(
+                        entity_type="news_source",
+                        entity_id=source.id,
+                        domain=clean_domain,
+                        field_changed="editorial_tier",
+                        old_value=str(old_tier),
+                        new_value=str(source.editorial_tier),
+                        reason="Publisher upsert",
+                        changed_by_id=actor.id if actor else None,
+                    )
+                )
             self.source_repo.commit()
 
         self.audit.log(

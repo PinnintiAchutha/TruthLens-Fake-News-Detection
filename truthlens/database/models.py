@@ -486,3 +486,38 @@ class RequestMetric(TimestampMixin, Base):
     method: Mapped[str] = mapped_column(String(16), nullable=False)
     status_code: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
     duration_ms: Mapped[float] = mapped_column(Float, nullable=False)
+
+
+class SourceChangeHistory(TimestampMixin, Base):
+    """Immutable change log for publisher sources and domain registries."""
+
+    __tablename__ = "source_change_history"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    entity_type: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
+    entity_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    domain: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
+    field_changed: Mapped[str] = mapped_column(String(80), nullable=False)
+    old_value: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    new_value: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    reason: Mapped[str] = mapped_column(String(255), default="", nullable=False)
+    changed_by_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+
+
+class DomainReputationEvent(TimestampMixin, Base):
+    """Historical reputation score adjustments and verification signals per domain."""
+
+    __tablename__ = "domain_reputation_events"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    domain: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
+    previous_score: Mapped[float] = mapped_column(Float, nullable=False)
+    new_score: Mapped[float] = mapped_column(Float, nullable=False)
+    delta: Mapped[float] = mapped_column(Float, nullable=False)
+    event_type: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    details_json: Mapped[str] = mapped_column(Text, default="{}", nullable=False)
+    actor_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
