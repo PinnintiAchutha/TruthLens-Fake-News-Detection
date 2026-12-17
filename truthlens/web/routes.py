@@ -30,6 +30,7 @@ from truthlens.monitoring.exceptions import TruthLensError
 from truthlens.news.extractor import URLExtractor
 from truthlens.news.service import NewsService
 from truthlens.notifications.service import NotificationService
+from truthlens.reports.builder import CustomReportBuilder, ScheduledReportService
 from truthlens.reports.service import ReportService
 from truthlens.security.rbac import permission_required
 from truthlens.sources.service import SourceRegistryService
@@ -659,7 +660,51 @@ def export_analytics_dashboard():
 def reports_page():
     page = request.args.get("page", default=1, type=int)
     pager = ReportService(db.session).list_reports(page=page, per_page=20)
-    return render_template("reports/index.html", pager=pager)
+    schedules = ScheduledReportService(db.session).list_schedules()
+    return render_template("reports/index.html", pager=pager, schedules=schedules)
+
+
+@web_bp.post("/reports/custom")
+@permission_required("export:reports")
+def build_custom_report():
+    try:
+        min_score_raw = request.form.get("min_score", "").strip()
+        report = CustomReportBuilder(db.session).build_custom_report(
+            output_dir=Path(current_app.config["REPORT_EXPORT_DIR"]),
+            title=request.form.get("title", "Custom Verification Report"),
+            assessment=request.form.get("assessment", "").strip() or None,
+            domain=request.form.get("domain", "").strip() or None,
+            min_score=float(min_score_raw) if min_score_raw else None,
+            fmt=request.form.get("fmt", "csv"),
+            actor=current_user,
+        )
+        return redirect(url_for("web.download_report", report_id=report.id))
+    except TruthLensError as exc:
+        flash(exc.message, "danger")
+        return redirect(url_for("web.reports_page"))
+
+
+@web_bp.post("/reports/trends")
+@permission_required("export:reports")
+def generate_trend_report_web():
+    report = CustomReportBuilder(db.session).generate_trend_report(
+        output_dir=Path(current_app.config["REPORT_EXPORT_DIR"]),
+        days=request.form.get("days", default=30, type=int),
+        fmt=request.form.get("fmt", "pdf"),
+        actor=current_user,
+    )
+    return redirect(url_for("web.download_report", report_id=report.id))
+
+
+@web_bp.post("/reports/sources")
+@permission_required("export:reports")
+def generate_source_reliability_report_web():
+    report = CustomReportBuilder(db.session).generate_source_reliability_report(
+        output_dir=Path(current_app.config["REPORT_EXPORT_DIR"]),
+        fmt=request.form.get("fmt", "pdf"),
+        actor=current_user,
+    )
+    return redirect(url_for("web.download_report", report_id=report.id))
 
 
 @web_bp.post("/reports/pdf/<int:result_id>")
