@@ -25,6 +25,11 @@ from truthlens.news.research import NewsResearchService
 from truthlens.news.service import NewsService
 from truthlens.notifications.service import NotificationService
 from truthlens.reports.builder import CustomReportBuilder, ScheduledReportService
+from truthlens.reports.templates_service import (
+    DashboardCustomizationService,
+    HistoricalComparisonReportService,
+    ReportTemplateService,
+)
 from truthlens.security.rbac import permission_required
 from truthlens.sources.intelligence import SourceIntelligenceService
 from truthlens.sources.service import SourceRegistryService
@@ -732,6 +737,74 @@ def api_generate_admin_audit_report():
         actor=current_user,
     )
     return jsonify({"report_id": rep.id, "format": rep.report_format}), 201
+
+
+@api_bp.route("/reports/templates", methods=["GET", "POST"])
+@permission_required("export:reports")
+def api_report_templates():
+    svc = ReportTemplateService()
+    if request.method == "POST":
+        payload = _json_body()
+        tpl = svc.create_template(
+            name=str(payload.get("name", "")),
+            report_format=str(payload.get("report_format", "csv")),
+            columns=payload.get("columns"),
+            filters=payload.get("filters"),
+            description=str(payload.get("description", "")),
+            actor=current_user,
+        )
+        return jsonify({"id": tpl.id, "slug": tpl.slug}), 201
+    return jsonify(
+        {
+            "items": [
+                {"id": t.id, "name": t.name, "report_format": t.report_format}
+                for t in svc.list_templates()
+            ]
+        }
+    )
+
+
+@api_bp.post("/reports/templates/<int:template_id>/run")
+@permission_required("export:reports")
+def api_run_report_template(template_id: int):
+    rep = ReportTemplateService().execute_template(
+        template_id=template_id,
+        output_dir=Path(current_app.config["REPORT_EXPORT_DIR"]),
+        actor=current_user,
+    )
+    return jsonify({"report_id": rep.id, "format": rep.report_format}), 201
+
+
+@api_bp.post("/reports/historical-comparison")
+@permission_required("export:reports")
+def api_historical_comparison_report():
+    payload = _json_body()
+    rep = HistoricalComparisonReportService(db.session).export_comparison_report(
+        output_dir=Path(current_app.config["REPORT_EXPORT_DIR"]),
+        recent_days=int(payload.get("recent_days", 7)),
+        previous_days=int(payload.get("previous_days", 7)),
+        fmt=str(payload.get("fmt", "csv")),
+        actor=current_user,
+    )
+    return jsonify({"report_id": rep.id, "format": rep.report_format}), 201
+
+
+@api_bp.route("/dashboard/preferences", methods=["GET", "PUT"])
+@login_required
+def api_dashboard_preferences():
+    svc = DashboardCustomizationService()
+    if request.method == "PUT":
+        payload = _json_body()
+        updated = svc.update_preferences(
+            user_id=current_user.id,
+            default_window_days=int(payload.get("default_window_days", 30)),
+            visible_widgets=payload.get("visible_widgets"),
+            chart_type=str(payload.get("chart_type", "line")),
+            items_per_page=int(payload.get("items_per_page", 15)),
+            compact_mode=bool(payload.get("compact_mode", False)),
+        )
+        return jsonify(updated)
+    return jsonify(svc.get_preferences(current_user.id))
 
 
 @api_bp.get("/jobs")

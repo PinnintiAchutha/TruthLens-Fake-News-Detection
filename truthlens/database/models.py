@@ -820,3 +820,40 @@ class OrganizationPolicy(TimestampMixin, Base):
     audit_retention_days: Mapped[int] = mapped_column(Integer, default=365, nullable=False)
     allowed_domains_json: Mapped[str] = mapped_column(Text, default="[]", nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+
+
+class ReportTemplate(TimestampMixin, Base):
+    """Reusable custom report template storing selected columns and filters."""
+
+    __tablename__ = "report_templates"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(140), unique=True, nullable=False, index=True)
+    slug: Mapped[str] = mapped_column(String(140), unique=True, nullable=False, index=True)
+    report_format: Mapped[str] = mapped_column(String(16), default="csv", nullable=False)
+    columns_json: Mapped[str] = mapped_column(Text, default="[]", nullable=False)
+    filters_json: Mapped[str] = mapped_column(Text, default="{}", nullable=False)
+    description: Mapped[str] = mapped_column(String(255), default="", nullable=False)
+    created_by_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+
+
+class DashboardPreference(TimestampMixin, Base):
+    """Per-user customizable dashboard widget layout and display preferences."""
+
+    __tablename__ = "dashboard_preferences"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), unique=True, nullable=False
+    )
+    default_window_days: Mapped[int] = mapped_column(Integer, default=30, nullable=False)
+    visible_widgets_json: Mapped[str] = mapped_column(
+        Text,
+        default='["kpis","trend_chart","assessment_chart","recent_verifications"]',
+        nullable=False,
+    )
+    chart_type: Mapped[str] = mapped_column(String(24), default="line", nullable=False)
+    items_per_page: Mapped[int] = mapped_column(Integer, default=15, nullable=False)
+    compact_mode: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
