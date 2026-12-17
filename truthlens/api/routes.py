@@ -28,6 +28,7 @@ from truthlens.reports.builder import CustomReportBuilder, ScheduledReportServic
 from truthlens.security.rbac import permission_required
 from truthlens.sources.intelligence import SourceIntelligenceService
 from truthlens.sources.service import SourceRegistryService
+from truthlens.users.governance import AdminAuditReportService, OrganizationGovernanceService
 from truthlens.users.organizations import OrganizationService, PermissionMatrixService
 from truthlens.users.teams import TeamService, UserAnalyticsService
 from truthlens.verification.engine import VerificationService
@@ -677,6 +678,60 @@ def api_article_evidence(article_id: int):
 @permission_required("view:history")
 def api_article_lineage(article_id: int):
     return jsonify(NewsResearchService().get_article_source_lineage(article_id))
+
+
+@api_bp.route("/admin/organizations/<int:org_id>/policy", methods=["GET", "PUT"])
+@permission_required("manage:users")
+def api_org_policy(org_id: int):
+    svc = OrganizationGovernanceService()
+    if request.method == "PUT":
+        payload = _json_body()
+        policy = svc.set_org_policy(
+            organization_id=org_id,
+            default_verification_policy_slug=str(
+                payload.get("default_verification_policy_slug", "balanced-editorial")
+            ),
+            require_url_verification=bool(payload.get("require_url_verification", False)),
+            allow_external_exports=bool(payload.get("allow_external_exports", True)),
+            audit_retention_days=int(payload.get("audit_retention_days", 365)),
+            allowed_domains=payload.get("allowed_domains"),
+            actor=current_user,
+        )
+        return jsonify(
+            {
+                "organization_id": org_id,
+                "policy": policy.default_verification_policy_slug,
+            }
+        )
+    policy = svc.get_org_policy(org_id)
+    return jsonify(
+        {
+            "organization_id": org_id,
+            "policy": (
+                {
+                    "default_verification_policy_slug": policy.default_verification_policy_slug,
+                    "require_url_verification": policy.require_url_verification,
+                    "allow_external_exports": policy.allow_external_exports,
+                    "audit_retention_days": policy.audit_retention_days,
+                }
+                if policy
+                else None
+            ),
+        }
+    )
+
+
+@api_bp.post("/admin/audit-report")
+@permission_required("view:audit")
+def api_generate_admin_audit_report():
+    payload = _json_body()
+    rep = AdminAuditReportService(db.session).generate_audit_report(
+        output_dir=Path(current_app.config["REPORT_EXPORT_DIR"]),
+        days=int(payload.get("days", 30)),
+        fmt=str(payload.get("fmt", "csv")),
+        actor=current_user,
+    )
+    return jsonify({"report_id": rep.id, "format": rep.report_format}), 201
 
 
 @api_bp.get("/jobs")
