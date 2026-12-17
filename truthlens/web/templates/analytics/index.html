@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Analytics – TruthLens{% endblock %}
+{% block content %}
+<div class="mb-4">
+  <h3 class="fw-bold mb-1">Verification Analytics &amp; Rule Telemetry</h3>
+  <p class="text-muted small mb-0">Deterministic statistical aggregations computed via Pandas and NumPy.</p>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-6">
+    <div class="tl-card p-3 h-100">
+      <h6 class="fw-bold mb-3">Top Domains by Submission &amp; Average Suspicion</h6>
+      <canvas id="domainsChart" height="160"></canvas>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="tl-card p-3 h-100">
+      <h6 class="fw-bold mb-3">Most Frequently Triggered Rules</h6>
+      <canvas id="rulesChart" height="160"></canvas>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="tl-card p-3 h-100">
+      <h6 class="fw-bold mb-3">Assessment Breakdown</h6>
+      <canvas id="assessmentChart" height="150"></canvas>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="tl-card p-3 h-100">
+      <h6 class="fw-bold mb-3">Category Summary</h6>
+      <table class="table table-sm mb-0">
+        <thead><tr><th>Category</th><th>Count</th><th>Avg Score</th></tr></thead>
+        <tbody>
+          {% for c in summary.category_breakdown %}
+          <tr><td>{{ c.category }}</td><td>{{ c.count }}</td><td>{{ c.avg_score }}</td></tr>
+          {% else %}
+          <tr><td colspan="3" class="text-muted">No verified articles yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script id="tlChartData" type="application/json">{{ summary|tojson }}</script>
+{% endblock %}

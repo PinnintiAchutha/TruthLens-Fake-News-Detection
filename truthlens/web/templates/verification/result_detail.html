@@ -1,0 +1,168 @@
+{% extends "base.html" %}
+{% block title %}Verification Result #{{ article.id }} – TruthLens{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-4">
+  <div>
+    <span class="badge bg-secondary mb-2">Article #{{ article.id }} &middot; {{ article.submission_type|upper }}</span>
+    <h3 class="fw-bold mb-1">{{ article.title }}</h3>
+    <div class="text-muted small">
+      Domain: <strong>{{ article.source_domain or 'Direct Text' }}</strong> |
+      Author: {{ article.author or 'Unknown' }} |
+      Words: {{ article.word_count }} |
+      Moderation: <span class="badge bg-dark">{{ article.moderation_status }}</span>
+    </div>
+  </div>
+  <div class="d-flex gap-2">
+    {% if current_user.has_permission('verify:news') %}
+    <form method="post" action="{{ url_for('web.reverify_article', article_id=article.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="btn btn-outline-primary btn-sm">
+        <i class="bi bi-arrow-repeat"></i> Re-run Rules
+      </button>
+    </form>
+    {% endif %}
+    {% if result and current_user.has_permission('export:reports') %}
+    <form method="post" action="{{ url_for('web.generate_pdf_report', result_id=result.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="btn btn-danger btn-sm">
+        <i class="bi bi-file-earmark-pdf"></i> Export PDF
+      </button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+
+{% if result %}
+<div class="row g-3 mb-4">
+  <div class="col-md-4">
+    <div class="tl-card p-3 h-100">
+      <div class="text-muted small">Suspicion Score (0–100)</div>
+      <div class="display-5 fw-bold my-1">{{ "%.1f"|format(result.suspicion_score) }}</div>
+      <span class="badge {% if 'Low' in result.assessment %}badge-assessment-low{% elif 'Medium' in result.assessment %}badge-assessment-medium{% elif 'High' in result.assessment %}badge-assessment-high{% else %}badge-assessment-insufficient{% endif %} fs-6">
+        {{ result.assessment }}
+      </span>
+      <div class="progress mt-3" style="height: 8px;">
+        <div class="progress-bar {% if result.suspicion_score >= 60 %}bg-danger{% elif result.suspicion_score >= 30 %}bg-warning{% else %}bg-success{% endif %}" style="width: {{ result.suspicion_score }}%"></div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="tl-card p-3 h-100">
+      <h6 class="fw-bold">Source Reliability</h6>
+      <ul class="list-unstyled small mb-0">
+        <li>Whitelisted: <strong>{{ 'Yes' if source_reliability.is_trusted_whitelisted else 'No' }}</strong></li>
+        <li>Blacklisted: <strong>{{ 'Yes' if source_reliability.is_blocked_blacklisted else 'No' }}</strong></li>
+        <li>Cataloged Publisher: <strong>{{ source_reliability.registered_source_name or 'Not cataloged' }}</strong></li>
+        {% if source_reliability.registered_reliability_score is not none %}
+        <li>Baseline Score: <strong>{{ source_reliability.registered_reliability_score }}/100</strong></li>
+        {% endif %}
+      </ul>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="tl-card p-3 h-100">
+      <h6 class="fw-bold">Detected Warning Indicators ({{ indicators|length }})</h6>
+      {% if indicators %}
+      <ul class="small mb-0 ps-3">
+        {% for ind in indicators %}
+        <li>{{ ind }}</li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="small text-success mb-0">No suspicious indicators detected.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="alert alert-info small mb-4">
+  <strong>Assessment &amp; Epistemic Note:</strong> {{ result.explanation }}
+</div>
+
+<div class="tl-card p-3 mb-4">
+  <h6 class="fw-bold mb-3">Rule Execution Breakdown</h6>
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Rule</th>
+          <th>Category</th>
+          <th>Triggered</th>
+          <th>Score Delta</th>
+          <th>Explanation</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in rule_details %}
+        <tr>
+          <td class="fw-semibold small">{{ r.rule_name }}</td>
+          <td class="small text-muted">{{ r.category }}</td>
+          <td>
+            {% if r.triggered %}
+            <span class="badge bg-warning text-dark">Yes</span>
+            {% else %}
+            <span class="badge bg-light text-secondary">No</span>
+            {% endif %}
+          </td>
+          <td class="fw-bold {% if r.score_delta > 0 %}text-danger{% elif r.score_delta < 0 %}text-success{% endif %}">
+            {{ "%+.1f"|format(r.score_delta) }}
+          </td>
+          <td class="small">{{ r.explanation }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+{% if duplicates %}
+<div class="tl-card p-3 mb-4">
+  <h6 class="fw-bold mb-2">Duplicate &amp; Jaccard Similarity Matches</h6>
+  <ul class="small mb-0">
+    {% for d in duplicates %}
+    <li>Match with <a href="{{ url_for('web.verification_result', article_id=d.matched_article_id) }}">Article #{{ d.matched_article_id }}</a> ({{ d.match_type }}, similarity {{ "%.2f"|format(d.similarity_score) }})</li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+<div class="row g-3">
+  {% if current_user.has_permission('moderate:news') %}
+  <div class="col-lg-5">
+    <div class="tl-card p-3 h-100">
+      <h6 class="fw-bold mb-3">Moderation Decision</h6>
+      <form method="post" action="{{ url_for('web.moderate_article', article_id=article.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="mb-2">
+          <select name="moderation_status" class="form-select form-select-sm">
+            {% for st in ['pending_review', 'approved', 'flagged', 'rejected'] %}
+            <option value="{{ st }}" {% if article.moderation_status == st %}selected{% endif %}>{{ st }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="mb-2">
+          <textarea name="moderation_notes" class="form-control form-control-sm" rows="2" placeholder="Moderator notes...">{{ article.moderation_notes }}</textarea>
+        </div>
+        <button type="submit" class="btn btn-dark btn-sm">Save Moderation Status</button>
+      </form>
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="col-lg-7">
+    <div class="tl-card p-3 h-100">
+      <h6 class="fw-bold mb-3">Submit Analyst Feedback</h6>
+      <form method="post">
+        {{ feedback_form.hidden_tag() }}
+        <div class="row g-2 mb-2">
+          <div class="col-md-6">{{ feedback_form.feedback_type(class="form-select form-select-sm") }}</div>
+          <div class="col-md-6">{{ feedback_form.rating(class="form-control form-control-sm", placeholder="Rating 1-5") }}</div>
+        </div>
+        <div class="mb-2">{{ feedback_form.comment(class="form-control form-control-sm", rows=2, placeholder="Observations on triggered rules or publisher context...") }}</div>
+        {{ feedback_form.submit(class="btn btn-outline-primary btn-sm") }}
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

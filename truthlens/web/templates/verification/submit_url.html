@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Verify News URL – TruthLens{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <div class="tl-card p-4">
+      <h3 class="fw-bold mb-1">SSRF-Safe URL Extraction &amp; Verification</h3>
+      <p class="text-muted small mb-4">
+        Validates URL scheme and public DNS resolution, blocks internal/private IP targets, extracts HTML metadata via BeautifulSoup4, and executes the rule engine.
+      </p>
+      <form method="post">
+        {{ form.hidden_tag() }}
+        <div class="mb-3">
+          {{ form.url.label(class="form-label fw-semibold") }}
+          {{ form.url(class="form-control", placeholder="https://www.reuters.com/world/...") }}
+        </div>
+        <div class="mb-3">
+          {{ form.category_id.label(class="form-label") }}
+          {{ form.category_id(class="form-select") }}
+        </div>
+        {{ form.submit(class="btn btn-primary") }}
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

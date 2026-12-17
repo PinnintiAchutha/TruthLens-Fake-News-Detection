@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Verify News Text – TruthLens{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-9">
+    <div class="tl-card p-4">
+      <h3 class="fw-bold mb-1">Rule-Based News Text Verification</h3>
+      <p class="text-muted small mb-4">
+        Evaluates headline consistency, suspicious keyword patterns, punctuation, phrase repetition, Jaccard similarity, and domain registries (zero AI/ML).
+      </p>
+      <form method="post">
+        {{ form.hidden_tag() }}
+        <div class="mb-3">
+          {{ form.title.label(class="form-label fw-semibold") }}
+          {{ form.title(class="form-control", placeholder="Enter the article headline") }}
+        </div>
+        <div class="row g-3 mb-3">
+          <div class="col-md-6">
+            {{ form.source_url.label(class="form-label") }}
+            {{ form.source_url(class="form-control", placeholder="https://example.com/news/story") }}
+          </div>
+          <div class="col-md-3">
+            {{ form.author.label(class="form-label") }}
+            {{ form.author(class="form-control", placeholder="Reporter Name") }}
+          </div>
+          <div class="col-md-3">
+            {{ form.published_at.label(class="form-label") }}
+            {{ form.published_at(class="form-control", placeholder="2026-12-17") }}
+          </div>
+        </div>
+        <div class="mb-3">
+          {{ form.category_id.label(class="form-label") }}
+          {{ form.category_id(class="form-select") }}
+        </div>
+        <div class="mb-3">
+          {{ form.content.label(class="form-label fw-semibold") }}
+          {{ form.content(class="form-control", rows=8, placeholder="Paste the full article body text here...") }}
+        </div>
+        <div class="alert alert-light border small">
+          <i class="bi bi-info-circle text-primary"></i>
+          TruthLens outputs deterministic indicator scores and never claims to prove factual truth or falsehood.
+        </div>
+        {{ form.submit(class="btn btn-primary") }}
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
