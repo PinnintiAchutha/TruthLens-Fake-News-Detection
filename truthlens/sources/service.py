@@ -7,6 +7,7 @@ import re
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from truthlens.database.cache import registry_cache
 from truthlens.database.models import (
     BlockedDomain,
     NewsCategory,
@@ -45,6 +46,16 @@ class SourceRegistryService:
         self.keyword_repo = BaseRepository(SuspiciousKeyword, session=session)
         self.category_repo = BaseRepository(NewsCategory, session=session)
         self.audit = AuditService(session=session)
+
+    def _cache_prefix(self) -> str:
+        try:
+            bind_id = id(self.trusted_repo.session.get_bind())
+        except Exception:  # noqa: BLE001
+            bind_id = 0
+        return f"src:{bind_id}:"
+
+    def _invalidate_registry_cache(self) -> None:
+        registry_cache.invalidate_prefix(self._cache_prefix())
 
     # --- Trusted Domains ---
     def list_trusted_domains(
@@ -88,6 +99,7 @@ class SourceRegistryService:
             added_by_id=actor.id if actor else None,
         )
         self.trusted_repo.add(entry)
+        self._invalidate_registry_cache()
         self.audit.log(
             action="sources.trusted_added",
             resource_type="trusted_domain",
@@ -103,6 +115,7 @@ class SourceRegistryService:
             raise NotFoundError(f"TrustedDomain #{domain_id} not found.")
         entry.is_active = not entry.is_active
         self.trusted_repo.commit()
+        self._invalidate_registry_cache()
         self.audit.log(
             action="sources.trusted_toggled",
             resource_type="trusted_domain",
@@ -118,6 +131,7 @@ class SourceRegistryService:
             raise NotFoundError(f"TrustedDomain #{domain_id} not found.")
         dom = entry.domain
         self.trusted_repo.delete(entry)
+        self._invalidate_registry_cache()
         self.audit.log(
             action="sources.trusted_deleted",
             resource_type="trusted_domain",
@@ -132,6 +146,15 @@ class SourceRegistryService:
         candidates = _domain_candidates(domain)
         if not candidates:
             return None
+        cache_key = f"{self._cache_prefix()}trusted:{candidates[0]}"
+        cached_id = registry_cache.get(cache_key)
+        if cached_id == -1:
+            return None
+        if isinstance(cached_id, int):
+            hit = self.trusted_repo.get(cached_id)
+            if hit is not None and hit.is_active:
+                return hit
+
         rows = list(
             self.trusted_repo.session.scalars(
                 select(TrustedDomain).where(
@@ -142,7 +165,9 @@ class SourceRegistryService:
         by_domain = {r.domain: r for r in rows}
         for cand in candidates:
             if cand in by_domain:
+                registry_cache.set(cache_key, by_domain[cand].id)
                 return by_domain[cand]
+        registry_cache.set(cache_key, -1)
         return None
 
     # --- Blocked Domains ---
@@ -188,6 +213,7 @@ class SourceRegistryService:
             added_by_id=actor.id if actor else None,
         )
         self.blocked_repo.add(entry)
+        self._invalidate_registry_cache()
         self.audit.log(
             action="sources.blocked_added",
             resource_type="blocked_domain",
@@ -203,6 +229,7 @@ class SourceRegistryService:
             raise NotFoundError(f"BlockedDomain #{domain_id} not found.")
         dom = entry.domain
         self.blocked_repo.delete(entry)
+        self._invalidate_registry_cache()
         self.audit.log(
             action="sources.blocked_deleted",
             resource_type="blocked_domain",

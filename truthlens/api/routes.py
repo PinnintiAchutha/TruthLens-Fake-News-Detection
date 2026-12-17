@@ -13,11 +13,12 @@ from truthlens.admin.policies import PolicyService, UserActivityReportService
 from truthlens.analytics.service import AnalyticsService
 from truthlens.analytics.trends import AdvancedAnalyticsService
 from truthlens.auth.service import AuthService
-from truthlens.database.cache import registry_cache
 from truthlens.database.extensions import db
+from truthlens.database.maintenance import BackupAutomationService, DatabaseOptimizerService
 from truthlens.jobs.runner import job_runner
-from truthlens.monitoring.error_tracker import ErrorTrackerService, PerformanceMonitorService
+from truthlens.monitoring.error_tracker import PerformanceMonitorService
 from truthlens.monitoring.exceptions import ValidationError
+from truthlens.monitoring.health import PlatformMonitorService
 from truthlens.news.extractor import URLExtractor
 from truthlens.news.intelligence import NewsIntelligenceService
 from truthlens.news.service import NewsService
@@ -434,14 +435,30 @@ def api_user_analytics():
 @api_bp.get("/monitoring/system")
 @permission_required("view:audit")
 def api_monitoring_system():
+    svc = PlatformMonitorService(db.session)
+    data = svc.readiness_check()
+    data["endpoint_latency"] = svc.endpoint_latency_breakdown()
+    return jsonify(data)
+
+
+@api_bp.get("/admin/db-optimize")
+@permission_required("manage:system")
+def api_db_optimize():
+    opt = DatabaseOptimizerService(db.session)
     return jsonify(
         {
-            "performance": PerformanceMonitorService().get_summary(),
-            "errors": ErrorTrackerService().get_error_summary(),
-            "cache": registry_cache.stats(),
-            "jobs": job_runner.get_stats(),
+            "analyze": opt.run_analyze(),
+            "index_counts": {k: len(v) for k, v in opt.get_index_inventory().items()},
+            "query_plans": opt.explain_hot_queries(),
         }
     )
+
+
+@api_bp.post("/admin/recovery-drill/<int:backup_id>")
+@permission_required("manage:system")
+def api_recovery_drill(backup_id: int):
+    result = BackupAutomationService(db.session).run_recovery_drill(backup_id, actor=current_user)
+    return jsonify(result)
 
 
 @api_bp.get("/admin/rules/suite")
