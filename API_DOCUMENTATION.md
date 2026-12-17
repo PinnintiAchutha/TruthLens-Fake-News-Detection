@@ -42,6 +42,22 @@ Returns paginated domain registries.
 Permission: `view:history`
 Lists current user notifications and marks all read.
 
-### `GET /api/v1/monitoring/performance`
+### `GET /api/v1/monitoring/performance` & `GET /api/v1/monitoring/system`
 Permission: `view:audit`
-Returns latency statistics (`sample_count`, `avg_ms`, `p50_ms`, `p95_ms`, `max_ms`, `error_rate_pct`).
+Returns latency statistics (`sample_count`, `avg_ms`, `p50_ms`, `p95_ms`, `max_ms`, `error_rate_pct`), error summary, TTL cache stats, and background job metrics.
+
+### `GET /api/v1/analytics/advanced`
+Permission: `view:analytics`
+Returns windowed rolling trends (`?days=30`), suspicious keyword telemetry, source reliability tiers, and historical reverification stats.
+
+### `GET /api/v1/sources/intelligence/<domain>` & `GET /api/v1/sources/history`
+Permission: `view:history`
+Returns consolidated domain reputation profile, event timeline, and source change history.
+
+### `GET/POST /api/v1/admin/organizations`, `GET /api/v1/admin/policies`, `GET /api/v1/admin/rbac/matrix`, `GET /api/v1/admin/activity-report`
+Permissions: `manage:users`, `manage:system`, `view:audit`
+Enterprise administration endpoints for organizations, governance policies, dynamic RBAC matrix, and user activity/audit summaries.
+
+### `GET /api/v1/jobs`
+Permission: `manage:system`
+Lists local background jobs and execution counts.

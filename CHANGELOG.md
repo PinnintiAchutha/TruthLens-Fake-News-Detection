@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.2.0] - 2026-12-17
+### Added (Phases 14–19)
+- Language-independent Unicode normalizer (`truthlens/verification/normalizer.py`) and dependency-aware `VerificationPipeline` (`truthlens/verification/pipeline.py`).
+- Multi-shingle historical corpus comparator, syndication cluster detector, and `ExplanationBuilder` (`truthlens/verification/historical.py`).
+- Source intelligence service with `SourceChangeHistory` & `DomainReputationEvent` models and Alembic migration (`truthlens/sources/intelligence.py`).
+- Enterprise `Organization`, `OrganizationMember`, `SystemPolicy` models, `PermissionMatrixService`, `PolicyService`, and `UserActivityReportService`.
+- `AdvancedAnalyticsService` with rolling trends, keyword telemetry, source tier reliability, and exportable JSON/CSV dashboards.
+- Security hardening (`HTTPException` status preservation for `CSRFError`, CSV formula injection escaping) and `TTLCache`, eager query loading, job retry/cancel/pruning, and backup integrity verification.
+
 ## [0.1.0] - 2026-12-17
 ### Added
 - Modular enterprise Flask architecture across 16 packages.
