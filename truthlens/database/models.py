@@ -629,3 +629,28 @@ class RuleExecutionLog(TimestampMixin, Base):
     triggered: Mapped[bool] = mapped_column(Boolean, nullable=False, index=True)
     score_delta: Mapped[float] = mapped_column(Float, nullable=False)
     notes: Mapped[str] = mapped_column(String(255), default="", nullable=False)
+
+
+class ArticleVersion(TimestampMixin, Base):
+    """Tracks revisions and content/headline edits of a NewsArticle over time."""
+
+    __tablename__ = "article_versions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    article_id: Mapped[int] = mapped_column(
+        ForeignKey("news_articles.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    version_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    title: Mapped[str] = mapped_column(String(400), nullable=False)
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    content_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    title_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    word_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    change_summary: Mapped[str] = mapped_column(String(255), default="", nullable=False)
+    edited_by_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+
+    __table_args__ = (
+        UniqueConstraint("article_id", "version_number", name="uq_article_version_num"),
+    )
