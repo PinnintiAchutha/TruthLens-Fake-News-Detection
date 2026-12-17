@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 from typing import Any
 
 from flask import Blueprint, current_app, jsonify, request
@@ -21,6 +22,7 @@ from truthlens.news.extractor import URLExtractor
 from truthlens.news.intelligence import NewsIntelligenceService
 from truthlens.news.service import NewsService
 from truthlens.notifications.service import NotificationService
+from truthlens.reports.builder import CustomReportBuilder, ScheduledReportService
 from truthlens.security.rbac import permission_required
 from truthlens.sources.intelligence import SourceIntelligenceService
 from truthlens.sources.service import SourceRegistryService
@@ -488,6 +490,59 @@ def api_news_intelligence(article_id: int):
             "timeline": timeline,
             "version_count": len(versions),
         }
+    )
+
+
+@api_bp.route("/reports/schedules", methods=["GET", "POST"])
+@permission_required("export:reports")
+def api_report_schedules():
+    svc = ScheduledReportService()
+    if request.method == "POST":
+        payload = _json_body()
+        sched = svc.create_schedule(
+            name=str(payload.get("name", "Scheduled Report")),
+            report_type=str(payload.get("report_type", "verification_trends")),
+            report_format=str(payload.get("report_format", "csv")),
+            interval_minutes=int(payload.get("interval_minutes", 1440)),
+            filters=payload.get("filters"),
+            actor=current_user,
+        )
+        return jsonify({"id": sched.id, "name": sched.name}), 201
+    return jsonify(
+        {
+            "items": [
+                {
+                    "id": s.id,
+                    "name": s.name,
+                    "report_type": s.report_type,
+                    "report_format": s.report_format,
+                    "interval_minutes": s.interval_minutes,
+                }
+                for s in svc.list_schedules()
+            ]
+        }
+    )
+
+
+@api_bp.post("/reports/custom")
+@permission_required("export:reports")
+def api_custom_report():
+    payload = _json_body()
+    rep = CustomReportBuilder().build_custom_report(
+        output_dir=Path(current_app.config["REPORT_EXPORT_DIR"]),
+        title=str(payload.get("title", "API Custom Report")),
+        columns=payload.get("columns"),
+        assessment=payload.get("assessment"),
+        domain=payload.get("domain"),
+        min_score=payload.get("min_score"),
+        fmt=str(payload.get("fmt", "json")),
+        actor=current_user,
+    )
+    return (
+        jsonify(
+            {"report_id": rep.id, "format": rep.report_format, "size": rep.file_size_bytes}
+        ),
+        201,
     )
 
 

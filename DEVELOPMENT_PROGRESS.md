@@ -29,6 +29,7 @@ Last Updated: 2026-12-17
 - [x] **Phase 20 – Advanced Rule Management:** `RuleVersion` (versioning + rollback), `RuleDependency` (cycle-safe DAG), `RuleExecutionLog`, deterministic sandbox rule testing framework, and `/admin/rules` Web UI dashboard.
 - [x] **Phase 21 – Advanced News Intelligence:** `ArticleVersion` tracking & diffing, BFS `DuplicateCluster` grouping, deep headline consistency analysis (numbers + negation polarity), and chronological publication timeline reconstruction.
 - [x] **Phase 22 – Enterprise User Management:** `Team` & `TeamMember` models, `TeamService`, `UserAnalyticsService` (engagement + failed-login/privilege alerts), and `/admin/organizations` Web UI.
+- [x] **Phase 23 – Advanced Reporting:** `CustomReportBuilder` (CSV/PDF/JSON + Trend & Source Reliability PDFs), `ScheduledReport` model & local scheduler, and `/reports` builder UI.
 
 ---
 

@@ -3,23 +3,55 @@
 {% block content %}
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
   <div>
-    <h3 class="fw-bold mb-0">Verification Reports &amp; CSV Exports</h3>
-    <p class="text-muted small mb-0">Generate ReportLab PDF briefs from any result page or export verification logs to CSV.</p>
+    <h3 class="fw-bold mb-0">Reports, Custom Builder &amp; Scheduled Exports</h3>
+    <p class="text-muted small mb-0">Generate custom PDF/CSV/JSON reports, verification trend reports, and source reliability reports.</p>
   </div>
-  <form method="post" action="{{ url_for('web.generate_csv_report') }}" class="d-flex gap-2">
+  <div class="d-flex flex-wrap gap-2">
+    <form method="post" action="{{ url_for('web.generate_trend_report_web') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="fmt" value="pdf">
+      <button type="submit" class="btn btn-outline-danger btn-sm">Trend PDF</button>
+    </form>
+    <form method="post" action="{{ url_for('web.generate_source_reliability_report_web') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="fmt" value="pdf">
+      <button type="submit" class="btn btn-outline-dark btn-sm">Source Reliability PDF</button>
+    </form>
+    <form method="post" action="{{ url_for('web.generate_csv_report') }}" class="d-flex gap-1">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <select name="assessment" class="form-select form-select-sm">
+        <option value="">All Assessments</option>
+        <option value="Low suspicion">Low suspicion</option>
+        <option value="Medium suspicion">Medium suspicion</option>
+        <option value="High suspicion">High suspicion</option>
+        <option value="Insufficient evidence">Insufficient evidence</option>
+      </select>
+      <button type="submit" class="btn btn-primary btn-sm">Export CSV</button>
+    </form>
+  </div>
+</div>
+
+<div class="tl-card p-3 mb-4">
+  <h6 class="fw-bold mb-3">Custom Report Builder</h6>
+  <form method="post" action="{{ url_for('web.build_custom_report') }}" class="row g-2 align-items-end">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <select name="assessment" class="form-select form-select-sm">
-      <option value="">All Assessments</option>
-      <option value="Low suspicion">Low suspicion</option>
-      <option value="Medium suspicion">Medium suspicion</option>
-      <option value="High suspicion">High suspicion</option>
-      <option value="Insufficient evidence">Insufficient evidence</option>
-    </select>
-    <button type="submit" class="btn btn-primary btn-sm">Export CSV</button>
+    <div class="col-md-3"><label class="form-label small">Report Title</label><input type="text" name="title" value="Custom Verification Report" class="form-control form-control-sm"></div>
+    <div class="col-md-3"><label class="form-label small">Domain Filter</label><input type="text" name="domain" placeholder="e.g. reuters.com" class="form-control form-control-sm"></div>
+    <div class="col-md-2"><label class="form-label small">Min Score</label><input type="number" step="1" name="min_score" placeholder="0" class="form-control form-control-sm"></div>
+    <div class="col-md-2">
+      <label class="form-label small">Format</label>
+      <select name="fmt" class="form-select form-select-sm">
+        <option value="csv">CSV</option>
+        <option value="pdf">PDF</option>
+        <option value="json">JSON</option>
+      </select>
+    </div>
+    <div class="col-md-2 d-grid"><button type="submit" class="btn btn-success btn-sm">Build Report</button></div>
   </form>
 </div>
 
-<div class="tl-card p-3">
+<div class="tl-card p-3 mb-4">
+  <h6 class="fw-bold mb-3">Generated Reports</h6>
   <div class="table-responsive">
     <table class="table table-hover align-middle mb-0">
       <thead class="table-light">
@@ -44,4 +76,18 @@
     </table>
   </div>
 </div>
+
+{% if schedules %}
+<div class="tl-card p-3">
+  <h6 class="fw-bold mb-2">Scheduled Local Reports ({{ schedules|length }})</h6>
+  <ul class="list-group list-group-flush small">
+    {% for s in schedules %}
+    <li class="list-group-item px-0 d-flex justify-content-between">
+      <span><strong>{{ s.name }}</strong> ({{ s.report_type }} &middot; {{ s.report_format|upper }})</span>
+      <span class="text-muted">Every {{ s.interval_minutes }}m</span>
+    </li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
 {% endblock %}

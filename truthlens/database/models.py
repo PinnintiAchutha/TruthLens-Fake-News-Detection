@@ -699,3 +699,22 @@ class TeamMember(TimestampMixin, Base):
     __table_args__ = (
         UniqueConstraint("team_id", "user_id", name="uq_team_member"),
     )
+
+
+class ScheduledReport(TimestampMixin, Base):
+    """Local recurring report generation schedule."""
+
+    __tablename__ = "scheduled_reports"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(160), nullable=False)
+    report_type: Mapped[str] = mapped_column(String(48), nullable=False)
+    report_format: Mapped[str] = mapped_column(String(16), default="csv", nullable=False)
+    interval_minutes: Mapped[int] = mapped_column(Integer, default=1440, nullable=False)
+    filters_json: Mapped[str] = mapped_column(Text, default="{}", nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    last_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    next_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_by_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
