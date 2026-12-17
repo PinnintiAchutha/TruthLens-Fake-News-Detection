@@ -863,3 +863,26 @@ class DashboardPreference(TimestampMixin, Base):
     chart_type: Mapped[str] = mapped_column(String(24), default="line", nullable=False)
     items_per_page: Mapped[int] = mapped_column(Integer, default=15, nullable=False)
     compact_mode: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+
+
+class FactCheckReference(TimestampMixin, Base):
+    """Cross-referenced external fact-check claim entry for deterministic matching."""
+
+    __tablename__ = "fact_check_references"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    claim_text: Mapped[str] = mapped_column(Text, nullable=False)
+    claim_fingerprint: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    normalized_verdict: Mapped[str] = mapped_column(
+        String(32), default="unproven", nullable=False, index=True
+    )
+    raw_rating: Mapped[str] = mapped_column(String(80), default="", nullable=False)
+    publisher_name: Mapped[str] = mapped_column(String(140), nullable=False, index=True)
+    publisher_domain: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
+    reference_url: Mapped[str] = mapped_column(String(2048), nullable=False)
+    language: Mapped[str] = mapped_column(String(16), default="en", nullable=False)
+    severity_weight: Mapped[float] = mapped_column(Float, default=20.0, nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False, index=True)
+    added_by_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
