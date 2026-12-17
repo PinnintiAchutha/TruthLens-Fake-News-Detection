@@ -33,6 +33,7 @@ from truthlens.reports.templates_service import (
     ReportTemplateService,
 )
 from truthlens.security.rbac import permission_required
+from truthlens.sources.credibility_matrix import SourceCredibilityMatrixService
 from truthlens.sources.intelligence import SourceIntelligenceService
 from truthlens.sources.service import SourceRegistryService
 from truthlens.users.governance import AdminAuditReportService, OrganizationGovernanceService
@@ -979,6 +980,14 @@ def api_match_factchecks():
 def api_list_rule_packs():
     evaluator = RulePackEvaluator()
     return jsonify({"items": [p.to_dict() for p in evaluator.list_packs()]})
+
+
+@api_bp.get("/sources/credibility-matrix")
+@permission_required("view:analytics")
+def api_sources_credibility_matrix():
+    limit = request.args.get("limit", default=50, type=int)
+    svc = SourceCredibilityMatrixService(db.session)
+    return jsonify(svc.build_matrix(limit=max(1, min(200, limit))))
 
 
 @api_bp.post("/verification/rule-packs/evaluate")
