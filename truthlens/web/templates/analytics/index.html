@@ -1,9 +1,27 @@
 {% extends "base.html" %}
 {% block title %}Analytics – TruthLens{% endblock %}
 {% block content %}
-<div class="mb-4">
-  <h3 class="fw-bold mb-1">Verification Analytics &amp; Rule Telemetry</h3>
-  <p class="text-muted small mb-0">Deterministic statistical aggregations computed via Pandas and NumPy.</p>
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+  <div>
+    <h3 class="fw-bold mb-1">Verification Analytics &amp; Rule Telemetry</h3>
+    <p class="text-muted small mb-0">Deterministic statistical aggregations computed via Pandas and NumPy ({{ days }}-day window).</p>
+  </div>
+  {% if current_user.has_permission('export:reports') %}
+  <div class="d-flex gap-2">
+    <form method="post" action="{{ url_for('web.export_analytics_dashboard') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="fmt" value="json">
+      <input type="hidden" name="days" value="{{ days }}">
+      <button type="submit" class="btn btn-outline-primary btn-sm">Export JSON</button>
+    </form>
+    <form method="post" action="{{ url_for('web.export_analytics_dashboard') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="fmt" value="csv">
+      <input type="hidden" name="days" value="{{ days }}">
+      <button type="submit" class="btn btn-primary btn-sm">Export Trends CSV</button>
+    </form>
+  </div>
+  {% endif %}
 </div>
 
 <div class="row g-3 mb-4">

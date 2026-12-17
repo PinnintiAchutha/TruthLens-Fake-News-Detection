@@ -20,6 +20,7 @@ from flask_login import current_user, login_required, login_user, logout_user
 
 from truthlens.admin.service import AdminService
 from truthlens.analytics.service import AnalyticsService
+from truthlens.analytics.trends import AdvancedAnalyticsService
 from truthlens.auth.service import AuthService
 from truthlens.database.extensions import db
 from truthlens.database.models import DuplicateRecord, VerificationHistory
@@ -579,8 +580,28 @@ def resolve_feedback(feedback_id: int):
 @web_bp.get("/analytics")
 @permission_required("view:analytics")
 def analytics_page():
-    summary = AnalyticsService(db.session).get_dashboard_summary()
-    return render_template("analytics/index.html", summary=summary)
+    days = request.args.get("days", default=30, type=int)
+    pack = AdvancedAnalyticsService(db.session).get_full_analytics_pack(days=days)
+    return render_template(
+        "analytics/index.html",
+        summary=pack["summary"],
+        advanced=pack,
+        days=days,
+    )
+
+
+@web_bp.post("/analytics/export")
+@permission_required("export:reports")
+def export_analytics_dashboard():
+    fmt = request.form.get("fmt", "json")
+    days = request.form.get("days", default=30, type=int)
+    report = AdvancedAnalyticsService(db.session).export_dashboard(
+        output_dir=Path(current_app.config["REPORT_EXPORT_DIR"]),
+        fmt=fmt,
+        days=days,
+        actor=current_user,
+    )
+    return redirect(url_for("web.download_report", report_id=report.id))
 
 
 # 13. Reports
