@@ -18,6 +18,7 @@ from truthlens.database.models import (
     VerificationRule,
 )
 from truthlens.security.url_guard import validate_url_structure
+from truthlens.verification.normalizer import normalize_unicode_text
 from truthlens.verification.similarity import (
     headline_body_overlap,
     punctuation_and_caps_metrics,
@@ -260,8 +261,9 @@ class SuspiciousKeywordRule(BaseVerificationRule):
     default_max_impact = 35.0
 
     def _run(self, ctx, *, name, category, weight, max_impact, threshold) -> RuleEvaluation:
-        combined_lower = f"{ctx.article.title}\n{ctx.article.content}".lower()
         combined_raw = f"{ctx.article.title}\n{ctx.article.content}"
+        norm = normalize_unicode_text(combined_raw)
+        combined_lower = norm.folded_text
         matched: list[dict[str, Any]] = []
         raw_score = 0.0
 
@@ -271,17 +273,28 @@ class SuspiciousKeywordRule(BaseVerificationRule):
             hit = False
             if kw.is_regex:
                 try:
-                    hit = bool(re.search(kw.phrase, combined_raw, flags=re.IGNORECASE))
+                    hit = bool(
+                        re.search(kw.phrase, norm.normalized_text, flags=re.IGNORECASE)
+                        or re.search(kw.phrase, combined_lower, flags=re.IGNORECASE)
+                    )
                 except re.error:
                     hit = False
             else:
-                hit = kw.phrase.lower() in combined_lower
+                kw_folded = normalize_unicode_text(kw.phrase).folded_text
+                hit = kw_folded in combined_lower
 
             if hit:
                 matched.append({"phrase": kw.phrase, "category": kw.category, "weight": kw.weight})
                 raw_score += kw.weight
 
-        if not matched:
+        indicators: list[str] = []
+        if norm.zero_width_removed >= 3 or norm.is_mixed_script_word_present:
+            raw_score += 8.0
+            indicators.append(
+                "Unicode obfuscation detected (zero-width chars or mixed-script homoglyphs)"
+            )
+
+        if not matched and not indicators:
             return RuleEvaluation(
                 rule_code=self.rule_code,
                 rule_name=name,
@@ -292,16 +305,25 @@ class SuspiciousKeywordRule(BaseVerificationRule):
             )
 
         delta = min(max_impact, raw_score)
-        indicators = [f"Keyword match [{m['category']}]: '{m['phrase']}'" for m in matched[:6]]
+        indicators.extend(
+            f"Keyword match [{m['category']}]: '{m['phrase']}'" for m in matched[:6]
+        )
         return RuleEvaluation(
             rule_code=self.rule_code,
             rule_name=name,
             category=category,
             triggered=True,
             score_delta=delta,
-            explanation=f"Detected {len(matched)} suspicious keyword/phrase pattern(s).",
+            explanation=(
+                f"Detected {len(matched)} suspicious keyword/phrase pattern(s)"
+                + (" plus Unicode obfuscation." if norm.is_mixed_script_word_present else ".")
+            ),
             indicators=indicators,
-            evidence={"matches": matched},
+            evidence={
+                "matches": matched,
+                "zero_width_removed": norm.zero_width_removed,
+                "homoglyph_replacements": norm.homoglyph_replacements,
+            },
         )
 
 
