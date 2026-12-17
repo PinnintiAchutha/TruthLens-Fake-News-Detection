@@ -20,7 +20,7 @@ from truthlens.database.models import NewsArticle, Report, User, VerificationRes
 from truthlens.database.repository import BaseRepository, PageResult
 from truthlens.monitoring.audit import AuditService
 from truthlens.monitoring.exceptions import NotFoundError
-from truthlens.security.sanitizer import escape_html
+from truthlens.security.sanitizer import escape_html, sanitize_csv_cell
 
 
 class ReportService:
@@ -208,9 +208,9 @@ class ReportService:
             {
                 "result_id": res.id,
                 "article_id": art.id,
-                "title": art.title,
-                "source_domain": art.source_domain or "",
-                "source_url": art.source_url or "",
+                "title": sanitize_csv_cell(art.title),
+                "source_domain": sanitize_csv_cell(art.source_domain or ""),
+                "source_url": sanitize_csv_cell(art.source_url or ""),
                 "submission_type": art.submission_type,
                 "word_count": art.word_count,
                 "suspicion_score": res.suspicion_score,

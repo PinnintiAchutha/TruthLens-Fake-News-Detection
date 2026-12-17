@@ -40,6 +40,17 @@ def sanitize_plain_text(value: str | None, *, max_length: int | None = None) -> 
     return cleaned
 
 
+_CSV_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
+
+def sanitize_csv_cell(value: str | None) -> str:
+    """Neutralize spreadsheet formula injection by prefixing risky leading characters."""
+    text = str(value or "")
+    if text.startswith(_CSV_FORMULA_PREFIXES):
+        return f"'{text}"
+    return text
+
+
 def validate_upload_filename(filename: str, allowed_extensions: set[str]) -> str:
     """Validate and sanitize an uploaded filename against an extension allowlist."""
     if not filename or not filename.strip():
