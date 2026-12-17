@@ -61,3 +61,23 @@ Enterprise administration endpoints for organizations, governance policies, dyna
 ### `GET /api/v1/jobs`
 Permission: `manage:system`
 Lists local background jobs and execution counts.
+
+### `GET/POST /api/v1/verification/policies` & `GET /api/v1/verification/analytics`
+Permissions: `manage:system`, `view:analytics`
+Manages configurable rule weight/threshold profiles and exposes rule execution telemetry, latency percentiles, and co-occurrence reports.
+
+### `GET/POST /api/v1/research/events`, `GET/POST /api/v1/research/articles/<id>/evidence`, `GET /api/v1/research/articles/<id>/lineage`
+Permissions: `verify:news`, `view:history`
+Manages news event dossiers, primary-source citations (SSRF-validated), and article revision/source lineage.
+
+### `GET/PUT /api/v1/admin/organizations/<id>/policy` & `POST /api/v1/admin/audit-report`
+Permissions: `manage:users`, `view:audit`
+Configures per-organization governance policies and generates CSV/PDF/JSON compliance audit reports.
+
+### `GET/POST /api/v1/reports/templates`, `POST /api/v1/reports/templates/<id>/run`, `POST /api/v1/reports/historical-comparison`, `GET/PUT /api/v1/dashboard/preferences`
+Permissions: `verify:news`, `view:history`, `export:reports`
+Saves and executes custom report templates, builds historical period-over-period comparisons, and persists user dashboard preferences.
+
+### `POST /api/v1/jobs/run-maintenance` & `POST /api/v1/monitoring/cache-warm`
+Permission: `manage:system`
+Triggers deterministic scheduled report ticks, backup retention, request-metric pruning, SQLite pragma tuning/`ANALYZE`, and registry cache warming.

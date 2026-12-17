@@ -21,7 +21,7 @@ from truthlens.database.repository import BaseRepository, PageResult
 from truthlens.monitoring.audit import AuditService
 from truthlens.monitoring.exceptions import ConflictError, NotFoundError, ValidationError
 from truthlens.security.sanitizer import sanitize_plain_text
-from truthlens.security.url_guard import validate_url_structure
+from truthlens.security.url_guard import assert_ssrf_safe
 from truthlens.sources.service import SourceRegistryService
 
 EVENT_ROLES = {"origin", "corroborating", "syndication", "disputed"}
@@ -195,7 +195,7 @@ class NewsResearchService:
         normalized_url: str | None = None
         domain: str | None = None
         if reference_url and reference_url.strip():
-            validated = validate_url_structure(reference_url.strip())
+            validated = assert_ssrf_safe(reference_url.strip(), resolve_dns=False)
             normalized_url = validated.normalized_url
             domain = validated.domain
 

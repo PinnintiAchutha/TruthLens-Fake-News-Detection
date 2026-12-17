@@ -42,3 +42,21 @@ erDiagram
 20. `backups` – SHA-256 checksummed JSON snapshot backup registry
 21. `error_logs` – Captured exceptions with resolution status
 22. `request_metrics` – HTTP endpoint latency samples for performance monitoring
+
+## Enterprise Extensions (Tables 23–37, Phases 15–30)
+
+23. `source_change_history` – Publisher metadata & domain registry audit trail
+24. `domain_reputation_events` – Historical domain reliability score adjustments
+25. `organizations` – Multi-tenant workspace entities with plan tiers & limits
+26. `organization_members` – User membership & organization role bindings
+27. `system_policies` – Configurable platform governance & enforcement rules
+28. `rule_versions` – Immutable rule weight/threshold snapshots for rollback
+29. `rule_dependencies` – Acyclic rule execution dependency DAG edges
+30. `rule_execution_logs` – Historical per-rule trigger & execution-time logs
+31. `article_versions` – Article content & title revision history
+32. `duplicate_clusters` & `duplicate_cluster_members` – Connected-component similarity groups
+33. `teams` & `team_members` – Organization editorial desks & team role memberships
+34. `scheduled_reports` – Recurring local report schedules
+35. `verification_policies` – Configurable verification scoring profiles
+36. `news_events`, `news_event_articles`, `article_evidence` – Research dossiers & SSRF-checked citations
+37. `organization_policies`, `report_templates`, `dashboard_preferences` – Per-org policies, custom report definitions, and user dashboard layouts
