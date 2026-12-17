@@ -35,6 +35,7 @@ Last Updated: 2026-12-17
 - [x] **Phase 26 – Advanced Verification Analytics:** `VerificationPolicy` profiles & policy-driven evaluations, `VerificationAnalyticsService` (rule trigger rates, `execution_ms` percentiles, run comparisons, co-occurrence pattern reports).
 - [x] **Phase 27 – News Research Management:** `NewsEvent`, `NewsEventArticle`, and `ArticleEvidence` models + Alembic migration, `NewsResearchService` (event dossiers, evidence citations, source lineage checks).
 - [x] **Phase 28 – Enterprise Administration:** `OrganizationPolicy` model + Alembic migration, `OrganizationGovernanceService` (per-org policies & team-based access enforcement), and `AdminAuditReportService` (PDF/CSV/JSON audit reports).
+- [x] **Phase 29 – Advanced Reporting:** `ReportTemplate` & `DashboardPreference` models + Alembic migration, `ReportTemplateService`, `HistoricalComparisonReportService`, and `DashboardCustomizationService`.
 
 ---
 
