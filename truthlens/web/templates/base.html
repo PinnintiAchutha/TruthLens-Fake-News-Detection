@@ -49,6 +49,9 @@
         <a class="nav-link {% if request.endpoint == 'web.keyword_management' %}active{% endif %}" href="{{ url_for('web.keyword_management') }}">
           <i class="bi bi-tags"></i> Keyword Management
         </a>
+        <a class="nav-link {% if request.endpoint == 'web.factchecks_page' %}active{% endif %}" href="{{ url_for('web.factchecks_page') }}">
+          <i class="bi bi-patch-check"></i> Fact-Check Registry
+        </a>
         {% if current_user.has_permission('view:analytics') %}
         <a class="nav-link {% if request.endpoint == 'web.analytics_page' %}active{% endif %}" href="{{ url_for('web.analytics_page') }}">
           <i class="bi bi-graph-up"></i> Analytics
