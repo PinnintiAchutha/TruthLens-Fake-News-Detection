@@ -81,3 +81,23 @@ Saves and executes custom report templates, builds historical period-over-period
 ### `POST /api/v1/jobs/run-maintenance` & `POST /api/v1/monitoring/cache-warm`
 Permission: `manage:system`
 Triggers deterministic scheduled report ticks, backup retention, request-metric pruning, SQLite pragma tuning/`ANALYZE`, and registry cache warming.
+
+### `GET / POST /api/v1/factchecks` & `POST /api/v1/factchecks/match`
+Permission: `view:history` (GET), `manage:sources` (POST register), `verify:news` (POST match)
+Registers external fact-check citations with SSRF-safe URLs and deterministically matches incoming article claims.
+
+### `GET /api/v1/verification/rule-packs` & `POST /api/v1/verification/rule-packs/evaluate`
+Permission: `view:history` / `verify:news`
+Lists domain-specific deterministic rule packs (`general_editorial`, `health_medical`, `finance_crypto`, `politics`, `breaking_disaster`) and evaluates articles against a selected pack.
+
+### `GET /api/v1/sources/credibility-matrix`, `GET /api/v1/analytics/leaderboard`, `GET /api/v1/analytics/executive-digest`, `GET /api/v1/analytics/cohorts`
+Permission: `view:analytics`
+Returns composite publisher credibility & drift matrices, domain risk leaderboards, period-over-period executive KPI digests, and weekly cohort drift telemetry.
+
+### `GET /api/v1/monitoring/metrics`, `GET /api/v1/admin/diagnostics`, `GET /api/v1/verification/rule-coverage`
+Permission: `manage:system`
+Exports OpenMetrics/Prometheus text metrics, runtime DB/schema/config readiness diagnostics, and rule trigger coverage audits.
+
+### `GET /api/v1/articles/<id>/sarif`, `/jsonld`, `/brief.md`, `/dossier.html`
+Permission: `export:reports`
+Exports article verification results as SARIF v2.1.0, Schema.org `ClaimReview` JSON-LD, Markdown briefing, or standalone XSS-escaped HTML dossier.

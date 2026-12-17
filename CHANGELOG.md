@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0] - 2026-12-17
+### Added (Phases 32–107)
+- Deterministic verification analyzers: international/multilingual date parser, multi-language stopword & script analyzer, citation/DOI/hedging extractor, `FactCheckReference` cross-reference registry & Alembic migration, archive snapshot & URL provenance analyzer, clickbait/hoax lexicon, domain lexical & typosquatting analyzer, composable domain rule packs, claim consistency analyzer, readability & stylistic burst analyzer, URL forensics, author credibility, propaganda technique detector, satire/opinion classifier, headline hooks, evidence quality scorer, policy diff simulator, multi-audience explanation formatter, extensible rule pack registry, pipeline presets, and rule coverage auditor.
+- News intelligence & registries: 64-bit SimHash/LSH deduplication index & DB-backed `ArticleDeduplicationService`, SSRF-safe RSS 2.0/Atom XML parser, wire syndication analyzer, claim provenance graph, topic beat classifier, domain lifecycle heuristics, media ownership registry, automated source watchlist, bulk CSV/JSON domain importer, and `SourceCredibilityMatrixService`.
+- Analytics, reporting & operations: weekly cohort drift analytics, rule calibration dispute telemetry, Z-score/IQR burst anomaly detector, executive KPI digest, domain risk leaderboard, SARIF v2.1.0 & JSON-LD ClaimReview exporters, standalone XSS-safe HTML dossier & Markdown digest generators, SHA-256 ZIP compliance bundles, streaming formula-safe CSV, report retention sweeper, SLA latency monitor, tenant onboarding checklist, moderation triage prioritizer, notification digest compiler, HMAC-SHA256 webhooks, 5-field cron parser, dead-letter queue, query plan profiler, anonymized QA fixture exporter, Prometheus/OpenMetrics exporter, and SLO error-budget reporter.
+- API, Web UI, CLI & CI: `/factchecks` & `/admin/triage` Web UI pages, `/api/v1/factchecks`, `/api/v1/verification/rule-packs`, `/api/v1/sources/credibility-matrix`, `/api/v1/monitoring/metrics`, `/api/v1/analytics/*`, `/api/v1/admin/diagnostics`, `/api/v1/articles/<id>/{sarif,jsonld,brief.md,dossier.html}`, extended `truthlens/cli.py` subcommands, and PostgreSQL 16 CI migration/test matrix.
+
 ## [0.4.0] - 2026-12-17
 ### Added (Phases 26–31)
 - Configurable `VerificationPolicy` profiles and `VerificationAnalyticsService` (rule trigger telemetry, latency percentiles, run comparisons, co-occurrence reports).
