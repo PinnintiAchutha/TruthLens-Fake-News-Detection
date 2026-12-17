@@ -6,10 +6,14 @@ import json
 from pathlib import Path
 from typing import Any
 
-from flask import Blueprint, current_app, jsonify, request
+from flask import Blueprint, Response, current_app, jsonify, request
 from flask_login import current_user, login_required, login_user, logout_user
 
+from truthlens.admin.diagnostics import RuntimeDiagnosticsService
 from truthlens.admin.policies import PolicyService, UserActivityReportService
+from truthlens.analytics.cohort import CohortAnalyticsService
+from truthlens.analytics.domain_leaderboard import DomainLeaderboardService
+from truthlens.analytics.executive_summary import ExecutiveSummaryService
 from truthlens.analytics.service import AnalyticsService
 from truthlens.analytics.trends import AdvancedAnalyticsService
 from truthlens.auth.service import AuthService
@@ -20,6 +24,7 @@ from truthlens.jobs.scheduler import LocalTaskScheduler
 from truthlens.monitoring.error_tracker import PerformanceMonitorService
 from truthlens.monitoring.exceptions import ValidationError
 from truthlens.monitoring.health import PlatformMonitorService
+from truthlens.monitoring.metrics_exporter import PrometheusMetricsExporter
 from truthlens.news.batch_ingestion import BatchIngestionService
 from truthlens.news.extractor import URLExtractor
 from truthlens.news.intelligence import NewsIntelligenceService
@@ -39,6 +44,7 @@ from truthlens.sources.service import SourceRegistryService
 from truthlens.users.governance import AdminAuditReportService, OrganizationGovernanceService
 from truthlens.users.organizations import OrganizationService, PermissionMatrixService
 from truthlens.users.teams import TeamService, UserAnalyticsService
+from truthlens.verification.coverage_auditor import RuleCoverageAuditor
 from truthlens.verification.engine import VerificationService
 from truthlens.verification.factcheck import FactCheckRegistryService
 from truthlens.verification.policies import VerificationAnalyticsService, VerificationPolicyService
@@ -1006,3 +1012,56 @@ def api_evaluate_rule_pack():
         pack_slug=str(payload.get("pack_slug", "general_editorial")),
     )
     return jsonify(res.to_dict())
+
+
+@api_bp.get("/monitoring/metrics")
+@permission_required("manage:system")
+def api_prometheus_metrics():
+    body = PrometheusMetricsExporter(db.session).render_text()
+    return Response(body, mimetype="text/plain; version=0.0.4; charset=utf-8")
+
+
+@api_bp.get("/analytics/leaderboard")
+@permission_required("view:analytics")
+def api_analytics_leaderboard():
+    min_articles = request.args.get("min_articles", default=1, type=int)
+    limit = request.args.get("limit", default=20, type=int)
+    highest = request.args.get("highest_risk_first", default="true").lower() != "false"
+    rows = DomainLeaderboardService(db.session).get_leaderboard(
+        min_articles=min_articles,
+        limit=limit,
+        highest_risk_first=highest,
+    )
+    return jsonify({"items": [r.to_dict() for r in rows]})
+
+
+@api_bp.get("/analytics/executive-digest")
+@permission_required("view:analytics")
+def api_analytics_executive_digest():
+    days = request.args.get("days", default=7, type=int)
+    digest = ExecutiveSummaryService(db.session).build_digest(period_days=max(1, min(90, days)))
+    return jsonify(digest.to_dict())
+
+
+@api_bp.get("/analytics/cohorts")
+@permission_required("view:analytics")
+def api_analytics_cohorts():
+    days = request.args.get("days", default=90, type=int)
+    report = CohortAnalyticsService(db.session).compute_weekly_cohorts(
+        window_days=max(7, min(365, days))
+    )
+    return jsonify(report.to_dict())
+
+
+@api_bp.get("/admin/diagnostics")
+@permission_required("manage:system")
+def api_admin_diagnostics():
+    report = RuntimeDiagnosticsService(db.session, app=current_app).run()
+    return jsonify(report.to_dict())
+
+
+@api_bp.get("/verification/rule-coverage")
+@permission_required("manage:system")
+def api_verification_rule_coverage():
+    report = RuleCoverageAuditor(db.session).audit()
+    return jsonify(report.to_dict())
