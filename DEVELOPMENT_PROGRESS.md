@@ -27,6 +27,7 @@ Last Updated: 2026-12-17
 - [x] **Phase 18 – Testing & Quality:** Fixed `HTTPException` error handling for `CSRFError` (400), neutralized spreadsheet formula injection in CSV exports (`sanitize_csv_cell`), added security regression tests (`test_security_regressions.py`) and deterministic performance benchmarks (`test_performance_benchmarks.py`), reaching 90% coverage.
 - [x] **Phase 19 – Production Engineering:** Thread-safe `TTLCache` (`cache.py`), SQLAlchemy `selectinload`/`joinedload` N+1 query elimination, `LocalJobRunner` retry/cancel/metric-pruning (`runner.py`), `ErrorTrackerService.get_error_summary()`, `AdminService.verify_backup_integrity()`, `/api/v1/monitoring/system` & `/api/v1/jobs`, and hardened `Dockerfile`/`docker-compose.yml`.
 - [x] **Phase 20 – Advanced Rule Management:** `RuleVersion` (versioning + rollback), `RuleDependency` (cycle-safe DAG), `RuleExecutionLog`, deterministic sandbox rule testing framework, and `/admin/rules` Web UI dashboard.
+- [x] **Phase 21 – Advanced News Intelligence:** `ArticleVersion` tracking & diffing, BFS `DuplicateCluster` grouping, deep headline consistency analysis (numbers + negation polarity), and chronological publication timeline reconstruction.
 
 ---
 

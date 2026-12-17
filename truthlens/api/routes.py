@@ -18,6 +18,7 @@ from truthlens.jobs.runner import job_runner
 from truthlens.monitoring.error_tracker import ErrorTrackerService, PerformanceMonitorService
 from truthlens.monitoring.exceptions import ValidationError
 from truthlens.news.extractor import URLExtractor
+from truthlens.news.intelligence import NewsIntelligenceService
 from truthlens.news.service import NewsService
 from truthlens.notifications.service import NotificationService
 from truthlens.security.rbac import permission_required
@@ -442,6 +443,35 @@ def api_rule_sandbox():
         author=payload.get("author"),
     )
     return jsonify(ev.to_dict())
+
+
+@api_bp.get("/news/clusters")
+@permission_required("view:history")
+def api_news_clusters():
+    return jsonify({"clusters": NewsIntelligenceService().build_duplicate_clusters()})
+
+
+@api_bp.get("/news/<int:article_id>/intelligence")
+@permission_required("view:history")
+def api_news_intelligence(article_id: int):
+    svc = NewsIntelligenceService()
+    article = NewsService().get_article(article_id)
+    headline_report = svc.analyze_headline_consistency(article.title, article.content)
+    timeline = svc.analyze_publication_timeline(article_id)
+    versions = svc.list_versions(article_id)
+    return jsonify(
+        {
+            "article_id": article.id,
+            "headline_analysis": {
+                "overlap_ratio": headline_report.overlap_ratio,
+                "unverified_headline_numbers": headline_report.unverified_headline_numbers,
+                "negation_mismatch": headline_report.negation_mismatch,
+                "consistency_assessment": headline_report.consistency_assessment,
+            },
+            "timeline": timeline,
+            "version_count": len(versions),
+        }
+    )
 
 
 @api_bp.get("/jobs")
