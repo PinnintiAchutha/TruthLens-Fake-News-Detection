@@ -30,6 +30,7 @@ from truthlens.sources.service import SourceRegistryService
 from truthlens.users.organizations import OrganizationService, PermissionMatrixService
 from truthlens.users.teams import TeamService, UserAnalyticsService
 from truthlens.verification.engine import VerificationService
+from truthlens.verification.policies import VerificationAnalyticsService, VerificationPolicyService
 from truthlens.verification.rule_management import RuleManagementService
 
 api_bp = Blueprint("api", __name__, url_prefix="/api/v1")
@@ -560,6 +561,56 @@ def api_custom_report():
             {"report_id": rep.id, "format": rep.report_format, "size": rep.file_size_bytes}
         ),
         201,
+    )
+
+
+@api_bp.route("/verification/policies", methods=["GET", "POST"])
+@permission_required("manage:system")
+def api_verification_policies():
+    svc = VerificationPolicyService()
+    svc.ensure_defaults()
+    if request.method == "POST":
+        payload = _json_body()
+        policy = svc.create_policy(
+            name=str(payload.get("name", "")),
+            pipeline_name=str(payload.get("pipeline_name", "default")),
+            low_max=float(payload.get("low_max", 29.99)),
+            medium_max=float(payload.get("medium_max", 59.99)),
+            min_words=int(payload.get("min_words", 25)),
+            auto_flag_threshold=float(payload.get("auto_flag_threshold", 60.0)),
+            disabled_rules=payload.get("disabled_rules"),
+            description=str(payload.get("description", "")),
+            actor=current_user,
+        )
+        return jsonify({"id": policy.id, "slug": policy.slug}), 201
+    return jsonify(
+        {
+            "items": [
+                {
+                    "id": p.id,
+                    "name": p.name,
+                    "slug": p.slug,
+                    "pipeline_name": p.pipeline_name,
+                    "low_max": p.low_max,
+                    "medium_max": p.medium_max,
+                    "is_default": p.is_default,
+                }
+                for p in svc.list_policies()
+            ]
+        }
+    )
+
+
+@api_bp.get("/verification/analytics")
+@permission_required("view:analytics")
+def api_verification_analytics():
+    svc = VerificationAnalyticsService(db.session)
+    return jsonify(
+        {
+            "rule_execution": svc.get_rule_execution_analytics(),
+            "performance": svc.get_verification_performance_stats(),
+            "suspicious_patterns": svc.get_suspicious_pattern_report(),
+        }
     )
 
 

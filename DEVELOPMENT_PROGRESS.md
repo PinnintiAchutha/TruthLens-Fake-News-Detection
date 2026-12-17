@@ -32,6 +32,7 @@ Last Updated: 2026-12-17
 - [x] **Phase 23 – Advanced Reporting:** `CustomReportBuilder` (CSV/PDF/JSON + Trend & Source Reliability PDFs), `ScheduledReport` model & local scheduler, and `/reports` builder UI.
 - [x] **Phase 24 – Platform Engineering:** `DatabaseOptimizerService` (index audit, `ANALYZE`, `EXPLAIN QUERY PLAN`), `BackupAutomationService` (pruning + isolated recovery drills), `PlatformMonitorService`, and bind-scoped `registry_cache` integration.
 - [x] **Phase 25 – Quality Engineering:** Expanded unit, integration, Alembic upgrade/downgrade roundtrip regression, RBAC/CSRF/XSS/rate-limit security, and performance benchmark tests.
+- [x] **Phase 26 – Advanced Verification Analytics:** `VerificationPolicy` profiles & policy-driven evaluations, `VerificationAnalyticsService` (rule trigger rates, `execution_ms` percentiles, run comparisons, co-occurrence pattern reports).
 
 ---
 

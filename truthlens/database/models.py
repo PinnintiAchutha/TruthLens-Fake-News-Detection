@@ -718,3 +718,22 @@ class ScheduledReport(TimestampMixin, Base):
     created_by_id: Mapped[int | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
+
+
+class VerificationPolicy(TimestampMixin, Base):
+    """Configurable verification policy profile (thresholds, pipeline, disabled rules)."""
+
+    __tablename__ = "verification_policies"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(120), unique=True, nullable=False, index=True)
+    slug: Mapped[str] = mapped_column(String(120), unique=True, nullable=False, index=True)
+    pipeline_name: Mapped[str] = mapped_column(String(48), default="default", nullable=False)
+    low_max: Mapped[float] = mapped_column(Float, default=29.99, nullable=False)
+    medium_max: Mapped[float] = mapped_column(Float, default=59.99, nullable=False)
+    min_words: Mapped[int] = mapped_column(Integer, default=25, nullable=False)
+    auto_flag_threshold: Mapped[float] = mapped_column(Float, default=60.0, nullable=False)
+    disabled_rules_json: Mapped[str] = mapped_column(Text, default="[]", nullable=False)
+    is_default: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    description: Mapped[str] = mapped_column(String(255), default="", nullable=False)
