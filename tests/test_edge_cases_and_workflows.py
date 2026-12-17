@@ -31,7 +31,9 @@ def full_client(tmp_path: Path):
 
 
 def test_structured_logging_writes_json_file(tmp_path: Path) -> None:
+    logging.getLogger("truthlens").disabled = True
     logger = configure_logging(log_dir=tmp_path, level=logging.INFO)
+    assert logger.disabled is False
     logger.info("Structured audit test", extra={"request_id": "req-123", "status_code": 200})
     for handler in logger.handlers:
         handler.flush()
