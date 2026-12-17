@@ -6,13 +6,13 @@ Last Updated: 2026-12-17
 
 | Metric | Value | Notes |
 |---|---|---|
-| Active Phase | Phase 25 Complete | Phases 1–25 implemented, tested, and verified |
-| Completed Modules | 30 / 30 + Phase 14–25 Extensions | All core + enterprise rule/intelligence/reporting/platform modules |
-| Database Tables Implemented | 28 / 28 | Core 22 + 6 Phase 15–23 tables across 6 Alembic revisions |
+| Active Phase | Phase 31 Complete | Phases 1–31 implemented, tested, and verified |
+| Completed Modules | 30 / 30 + Phase 14–31 Extensions | All core + enterprise rule/intelligence/reporting/governance/platform modules |
+| Database Tables Implemented | 41 / 41 | Core 22 + 19 Phase 15–30 enterprise tables across 11 Alembic revisions |
 | Frontend Pages Implemented | 18 / 18 | Core 16 pages + `/admin/rules` Rule Console + `/admin/organizations` Orgs & Teams |
-| Meaningful LOC | 14,763 | Source: 11,067 \| Tests: 2,363 \| Migrations: 846 \| Scripts: 120 \| Docs: 367 |
-| Test Results & Coverage | 92 / 92 passed (91% coverage) | Verified via `pytest --cov=truthlens` and `ruff check .` |
-| GitHub Pull Requests | 22 opened / 22 merged | Genuine branch -> test -> lint -> PR -> merge workflow |
+| Meaningful LOC | 17,176+ | Source: 12,594 \| Tests: 2,986 \| Migrations: 1,065 \| Scripts: 120 \| Docs: 411+ |
+| Test Results & Coverage | 104 / 104 passed (91% coverage) | Verified via `pytest --cov=truthlens` and `ruff check .` |
+| GitHub Pull Requests | 28 opened / 28 merged | Genuine branch -> test -> lint -> PR -> merge workflow |
 | Long-Term Scale Targets | 50,000+ LOC / 100+ commits / 100+ PRs | Multi-sprint expansion roadmap without artificial padding |
 
 ---
@@ -37,6 +37,7 @@ Last Updated: 2026-12-17
 - [x] **Phase 28 – Enterprise Administration:** `OrganizationPolicy` model + Alembic migration, `OrganizationGovernanceService` (per-org policies & team-based access enforcement), and `AdminAuditReportService` (PDF/CSV/JSON audit reports).
 - [x] **Phase 29 – Advanced Reporting:** `ReportTemplate` & `DashboardPreference` models + Alembic migration, `ReportTemplateService`, `HistoricalComparisonReportService`, and `DashboardCustomizationService`.
 - [x] **Phase 30 – Platform Reliability:** Composite query indexes + Alembic migration (`85965d64f023`), SQLite runtime pragma tuning & registry cache warming (`DatabaseOptimizerService`), blocked-domain TTL caching, `LocalTaskScheduler` maintenance tick coordinator, and `/api/v1/jobs/run-maintenance` & `/api/v1/monitoring/cache-warm` endpoints.
+- [x] **Phase 31 – Testing & Security:** SSRF enforcement on evidence citations (`NewsResearchService.add_evidence`), cross-tenant team access isolation & per-user dashboard preference tests, non-admin RBAC boundary assertions, 30-article deterministic verification/analytics load benchmark, and documentation updates (`CHANGELOG.md`, `API_DOCUMENTATION.md`, `DATABASE_SCHEMA.md`).
 
 ---
 

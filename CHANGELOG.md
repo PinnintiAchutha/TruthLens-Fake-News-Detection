@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.4.0] - 2026-12-17
+### Added (Phases 26–31)
+- Configurable `VerificationPolicy` profiles and `VerificationAnalyticsService` (rule trigger telemetry, latency percentiles, run comparisons, co-occurrence reports).
+- News research dossiers (`NewsEvent`, `NewsEventArticle`, `ArticleEvidence`), citation tracking, and source lineage verification (`NewsResearchService`).
+- Enterprise organization governance policies (`OrganizationPolicy`), team access enforcement (`OrganizationGovernanceService`), and exportable `AdminAuditReportService` (CSV/PDF/JSON).
+- Custom `ReportTemplate` builder, `HistoricalComparisonReportService` (CSV/PDF), and per-user `DashboardPreference` customization.
+- Composite database indexes, SQLite runtime pragma tuning, blocked-domain TTL cache lookups, registry cache warming, and `LocalTaskScheduler` maintenance tick coordinator.
+- Phase 31 SSRF evidence validation, cross-tenant team access isolation, non-admin RBAC boundary tests, and 30-article deterministic load benchmarks.
+
 ## [0.3.0] - 2026-12-17
 ### Added (Phases 20–25)
 - Rule versioning & rollback (`RuleVersion`), cycle-safe `RuleDependency`, `RuleExecutionLog`, deterministic sandbox self-testing, and `/admin/rules` Web UI.
