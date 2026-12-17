@@ -574,3 +574,58 @@ class SystemPolicy(TimestampMixin, Base):
     enforcement_mode: Mapped[str] = mapped_column(String(24), default="enforce", nullable=False)
     config_json: Mapped[str] = mapped_column(Text, default="{}", nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+
+
+class RuleVersion(TimestampMixin, Base):
+    """Versioned configuration snapshot for a VerificationRule."""
+
+    __tablename__ = "rule_versions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    rule_id: Mapped[int] = mapped_column(
+        ForeignKey("verification_rules.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    version_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    weight: Mapped[float] = mapped_column(Float, nullable=False)
+    max_impact: Mapped[float] = mapped_column(Float, nullable=False)
+    threshold_value: Mapped[float] = mapped_column(Float, nullable=False)
+    is_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    config_json: Mapped[str] = mapped_column(Text, default="{}", nullable=False)
+    change_note: Mapped[str] = mapped_column(String(255), default="", nullable=False)
+    created_by_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+
+    __table_args__ = (
+        UniqueConstraint("rule_id", "version_number", name="uq_rule_version_num"),
+    )
+
+
+class RuleDependency(TimestampMixin, Base):
+    """Directed dependency edge between two verification rules."""
+
+    __tablename__ = "rule_dependencies"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    rule_code: Mapped[str] = mapped_column(String(80), nullable=False, index=True)
+    depends_on_code: Mapped[str] = mapped_column(String(80), nullable=False, index=True)
+    condition_mode: Mapped[str] = mapped_column(String(32), default="always", nullable=False)
+
+    __table_args__ = (
+        UniqueConstraint("rule_code", "depends_on_code", name="uq_rule_dependency_edge"),
+    )
+
+
+class RuleExecutionLog(TimestampMixin, Base):
+    """Per-rule execution telemetry recorded during article verifications."""
+
+    __tablename__ = "rule_execution_logs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    verification_result_id: Mapped[int] = mapped_column(
+        ForeignKey("verification_results.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    rule_code: Mapped[str] = mapped_column(String(80), nullable=False, index=True)
+    triggered: Mapped[bool] = mapped_column(Boolean, nullable=False, index=True)
+    score_delta: Mapped[float] = mapped_column(Float, nullable=False)
+    notes: Mapped[str] = mapped_column(String(255), default="", nullable=False)

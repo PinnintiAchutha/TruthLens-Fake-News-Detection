@@ -63,6 +63,9 @@
         <a class="nav-link {% if request.endpoint == 'web.admin_dashboard' %}active{% endif %}" href="{{ url_for('web.admin_dashboard') }}">
           <i class="bi bi-sliders"></i> Admin Dashboard
         </a>
+        <a class="nav-link {% if request.endpoint == 'web.admin_rules_dashboard' %}active{% endif %}" href="{{ url_for('web.admin_rules_dashboard') }}">
+          <i class="bi bi-diagram-3"></i> Rule Engine Console
+        </a>
         <a class="nav-link {% if request.endpoint == 'web.settings_page' %}active{% endif %}" href="{{ url_for('web.settings_page') }}">
           <i class="bi bi-gear"></i> System Settings
         </a>

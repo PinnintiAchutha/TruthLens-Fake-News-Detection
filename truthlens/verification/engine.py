@@ -15,6 +15,7 @@ from truthlens.database.models import (
     NewsArticle,
     Notification,
     Role,
+    RuleExecutionLog,
     SuspiciousKeyword,
     SystemSetting,
     User,
@@ -275,6 +276,17 @@ class VerificationService:
             trigger_reason=trigger_reason,
         )
         self.history_repo.add(history, commit=False)
+
+        for rd in output.rule_details:
+            session.add(
+                RuleExecutionLog(
+                    verification_result_id=result.id,
+                    rule_code=str(rd.get("rule_code", ""))[:80],
+                    triggered=bool(rd.get("triggered", False)),
+                    score_delta=float(rd.get("score_delta", 0.0)),
+                    notes=str(rd.get("explanation", ""))[:255],
+                )
+            )
 
         for match in output.duplicate_matches:
             matched_id = int(match["matched_article_id"])
