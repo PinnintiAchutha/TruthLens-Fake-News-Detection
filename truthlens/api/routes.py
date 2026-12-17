@@ -25,6 +25,7 @@ from truthlens.security.rbac import permission_required
 from truthlens.sources.intelligence import SourceIntelligenceService
 from truthlens.sources.service import SourceRegistryService
 from truthlens.users.organizations import OrganizationService, PermissionMatrixService
+from truthlens.users.teams import TeamService, UserAnalyticsService
 from truthlens.verification.engine import VerificationService
 from truthlens.verification.rule_management import RuleManagementService
 
@@ -408,6 +409,22 @@ def api_user_activity_report():
         {
             "users": svc.get_user_activity_report(),
             "audit_summary": svc.get_audit_dashboard_summary(),
+        }
+    )
+
+
+@api_bp.get("/admin/user-analytics")
+@permission_required("view:audit")
+def api_user_analytics():
+    svc = UserAnalyticsService(db.session)
+    return jsonify(
+        {
+            "analytics": svc.get_user_analytics(),
+            "admin_monitor": svc.get_admin_activity_monitor(),
+            "teams": [
+                {"id": t.id, "organization_id": t.organization_id, "name": t.name}
+                for t in TeamService().list_teams()
+            ],
         }
     )
 
