@@ -26,6 +26,8 @@ from truthlens.database.repository import BaseRepository, PageResult
 from truthlens.monitoring.audit import AuditService
 from truthlens.monitoring.exceptions import NotFoundError, ValidationError
 from truthlens.sources.service import SourceRegistryService
+from truthlens.verification.historical import ExplanationBuilder
+from truthlens.verification.pipeline import get_preset_pipeline
 from truthlens.verification.rules import (
     ALL_VERIFICATION_RULES,
     BaseVerificationRule,
@@ -80,17 +82,25 @@ class RuleVerificationEngine:
         self.medium_max = medium_max
         self.min_words_full_check = min_words_full_check
 
-    def evaluate(self, ctx: VerificationContext) -> EngineOutput:
+    def evaluate(
+        self, ctx: VerificationContext, *, pipeline_name: str | None = None
+    ) -> EngineOutput:
         started = time.perf_counter()
         evaluations: list[RuleEvaluation] = []
         raw_score = self.baseline_score
 
-        for rule in self.rules:
-            result = rule.evaluate(ctx)
-            if result is None:
-                continue
-            evaluations.append(result)
-            raw_score += result.score_delta
+        if pipeline_name:
+            pipeline = get_preset_pipeline(pipeline_name)
+            pipeline_report = pipeline.run(ctx)
+            evaluations = pipeline_report.evaluations
+            raw_score += pipeline_report.total_delta
+        else:
+            for rule in self.rules:
+                result = rule.evaluate(ctx)
+                if result is None:
+                    continue
+                evaluations.append(result)
+                raw_score += result.score_delta
 
         clamped_score = round(max(0.0, min(100.0, raw_score)), 2)
 
@@ -130,25 +140,14 @@ class RuleVerificationEngine:
             ),
         }
 
-        triggered_rules = [ev for ev in evaluations if ev.triggered]
-        if assessment == ASSESSMENT_INSUFFICIENT:
-            summary = (
-                f"Insufficient evidence ({clamped_score:.1f}/100): article contains only "
-                f"{ctx.article.word_count} words and no decisive domain or keyword triggers."
-            )
-        elif triggered_rules:
-            top_reasons = "; ".join(ev.explanation for ev in triggered_rules[:4])
-            summary = (
-                f"{assessment} (score {clamped_score:.1f}/100 across {len(evaluations)} rules). "
-                f"Key findings: {top_reasons}"
-            )
-        else:
-            summary = (
-                f"{assessment} (score {clamped_score:.1f}/100 across {len(evaluations)} rules). "
-                "No risk-increasing rules were triggered."
-            )
-
-        explanation = f"{summary}\n\nNote: {EPISTEMIC_DISCLAIMER}"
+        structured = ExplanationBuilder.build(
+            assessment=assessment,
+            score=clamped_score,
+            evaluations=evaluations,
+            word_count=ctx.article.word_count,
+            disclaimer=EPISTEMIC_DISCLAIMER,
+        )
+        explanation = structured.narrative
         elapsed_ms = round((time.perf_counter() - started) * 1000.0, 3)
 
         return EngineOutput(
@@ -204,6 +203,7 @@ class VerificationService:
         actor: User | None = None,
         trigger_reason: str = "manual_submission",
         ip_address: str | None = None,
+        pipeline_name: str | None = None,
     ) -> VerificationResult:
         """Execute rule-based verification on an article and persist result + history."""
         session = self.result_repo.session
@@ -248,7 +248,7 @@ class VerificationService:
             prior_articles=prior_articles,
             rule_configs=rule_configs,
         )
-        output = engine.evaluate(ctx)
+        output = engine.evaluate(ctx, pipeline_name=pipeline_name)
 
         result = VerificationResult(
             article_id=article.id,
