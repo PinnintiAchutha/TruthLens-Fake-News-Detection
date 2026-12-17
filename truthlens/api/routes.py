@@ -21,6 +21,7 @@ from truthlens.monitoring.exceptions import ValidationError
 from truthlens.monitoring.health import PlatformMonitorService
 from truthlens.news.extractor import URLExtractor
 from truthlens.news.intelligence import NewsIntelligenceService
+from truthlens.news.research import NewsResearchService
 from truthlens.news.service import NewsService
 from truthlens.notifications.service import NotificationService
 from truthlens.reports.builder import CustomReportBuilder, ScheduledReportService
@@ -612,6 +613,70 @@ def api_verification_analytics():
             "suspicious_patterns": svc.get_suspicious_pattern_report(),
         }
     )
+
+
+@api_bp.route("/research/events", methods=["GET", "POST"])
+@permission_required("view:history")
+def api_research_events():
+    svc = NewsResearchService()
+    if request.method == "POST":
+        if not current_user.has_permission("verify:news"):
+            from truthlens.monitoring.exceptions import AuthorizationError
+
+            raise AuthorizationError("Requires verify:news permission to create events.")
+        payload = _json_body()
+        ev = svc.create_event(
+            title=str(payload.get("title", "")),
+            summary=str(payload.get("summary", "")),
+            actor=current_user,
+        )
+        return jsonify({"id": ev.id, "slug": ev.slug}), 201
+    pager = svc.list_events(page=request.args.get("page", default=1, type=int))
+    return jsonify(
+        {
+            "total": pager.total,
+            "items": [{"id": e.id, "title": e.title, "status": e.status} for e in pager.items],
+        }
+    )
+
+
+@api_bp.route("/research/articles/<int:article_id>/evidence", methods=["GET", "POST"])
+@permission_required("view:history")
+def api_article_evidence(article_id: int):
+    svc = NewsResearchService()
+    if request.method == "POST":
+        payload = _json_body()
+        ev = svc.add_evidence(
+            article_id=article_id,
+            citation_title=str(payload.get("citation_title", "")),
+            reference_url=payload.get("reference_url"),
+            evidence_type=str(payload.get("evidence_type", "primary_document")),
+            stance=str(payload.get("stance", "supporting")),
+            notes=str(payload.get("notes", "")),
+            actor=current_user,
+        )
+        return jsonify({"id": ev.id, "domain": ev.source_domain}), 201
+    items = svc.list_evidence(article_id)
+    return jsonify(
+        {
+            "items": [
+                {
+                    "id": e.id,
+                    "citation_title": e.citation_title,
+                    "reference_url": e.reference_url,
+                    "stance": e.stance,
+                    "verification_status": e.verification_status,
+                }
+                for e in items
+            ]
+        }
+    )
+
+
+@api_bp.get("/research/articles/<int:article_id>/lineage")
+@permission_required("view:history")
+def api_article_lineage(article_id: int):
+    return jsonify(NewsResearchService().get_article_source_lineage(article_id))
 
 
 @api_bp.get("/jobs")
